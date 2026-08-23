@@ -473,7 +473,7 @@ body {
   background: var(--surface-card);
   border: 1px solid var(--border);
   border-radius: 14px;
-  padding: 12px 14px 12px 42px;
+  padding: 12px 42px 12px 42px;
   color: #ffffff;
   font-size: 13.5px;
   font-weight: 500;
@@ -485,6 +485,28 @@ body {
 .search-input-field:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-glow);
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-dim);
+  background: none;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 50%;
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.search-clear-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .search-input-field::placeholder {

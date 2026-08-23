@@ -785,10 +785,25 @@ function setupEventListeners() {
   updateLanguageUI(getLanguage());
 
   // Search input
+  const searchClearBtn = document.getElementById('search-clear-btn');
+  
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
       filters.query = e.target.value;
+      if (searchClearBtn) {
+        searchClearBtn.style.display = filters.query.length > 0 ? 'flex' : 'none';
+      }
       refreshUI();
+    });
+  }
+
+  if (searchClearBtn && searchInput) {
+    searchClearBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      filters.query = '';
+      searchClearBtn.style.display = 'none';
+      refreshUI();
+      searchInput.focus();
     });
   }
 

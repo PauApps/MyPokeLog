@@ -44,7 +44,8 @@ const GAME_MASCOT_MAP = {
   gen9_blueberry: 1024,
   special_hisui: 493,
   special_legends_za: 718,
-  special_pokopia: 25
+  special_pokopia: 25,
+  special_new_snap: 666
 };
 
 function getStarterRegion(eraKey) {

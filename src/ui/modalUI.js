@@ -1,6 +1,7 @@
 import { POKEMON_DATA } from '../data/pokemonData.js';
 import { TYPE_COLORS } from '../data/constants.js';
 import { getPrimarySpriteUrl, handleImageError } from '../services/spriteService.js';
+import { resolvePokemonForm } from '../services/pokemonFormService.js';
 import { fetchPokemonDetails, fetchPokemonEncounters, fetchPokemonSpecies } from '../services/pokeapiService.js';
 import { isGlobalShiny } from './themeUI.js';
 import { getIcon } from './icons.js';
@@ -8,6 +9,7 @@ import { t, getLanguage } from '../i18n/i18nService.js';
 import { getLocalizedGameName } from '../data/gameConfigs.js';
 
 let activePokemonId = null;
+let activeGameKey = null;
 let currentModalShiny = false;
 
 function padId(id) {
@@ -68,6 +70,7 @@ export function openModal(id, options) {
   } = options;
 
   activePokemonId = id;
+  activeGameKey = gameConfig?.key || options?.gameKey || null;
   currentModalShiny = isGlobalShiny();
 
   const p = POKEMON_DATA.find(item => item.id === id);
@@ -136,7 +139,8 @@ function renderModalUI(p, apiDetails, encountersData, speciesData, context) {
   const currentLang = getLanguage();
 
   const primaryColor = TYPE_COLORS[p.type1] || '#10b981';
-  const spriteUrl = getPrimarySpriteUrl(p.id, currentModalShiny);
+  const formInfo = resolvePokemonForm(p.id, activeGameKey || gameConfig?.key);
+  const spriteUrl = getPrimarySpriteUrl(formInfo.spriteId, currentModalShiny);
   const padNum = padId(p.id);
 
   // 1. Category / Genera
@@ -282,7 +286,7 @@ function renderModalUI(p, apiDetails, encountersData, speciesData, context) {
   const heroImg = modalContainer.querySelector('.modal-hero-sprite');
   if (heroImg) {
     heroImg.addEventListener('error', function() {
-      handleImageError(this, p.id, false, currentModalShiny);
+      handleImageError(this, formInfo.spriteId, currentModalShiny, currentModalShiny, p.id);
     });
   }
 
@@ -312,10 +316,12 @@ function renderModalUI(p, apiDetails, encountersData, speciesData, context) {
   }
 }
 
-export function toggleModalShiny(modalSprite) {
+export function toggleModalShiny(modalSprite, gameKey = null) {
   currentModalShiny = !currentModalShiny;
   if (activePokemonId && modalSprite) {
-    modalSprite.src = getPrimarySpriteUrl(activePokemonId, currentModalShiny);
+    const formInfo = resolvePokemonForm(activePokemonId, gameKey || activeGameKey);
+    modalSprite.src = getPrimarySpriteUrl(formInfo.spriteId, currentModalShiny);
   }
   return currentModalShiny;
 }
+

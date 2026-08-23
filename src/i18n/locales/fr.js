@@ -96,7 +96,9 @@ export default {
     hyperspace: "Hyper-Espace",
     letsgo_kanto: "Kanto (Let's Go)",
     updated_hoenn: "Hoenn (ROSA)",
-    pokopia: "Pokopia"
+    pokopia: "Pokopia",
+    lental: "Lental",
+    lental_photodex: "Photodex de Lental"
   },
   categories: {
     fold: "▲ Réduire",
@@ -347,6 +349,10 @@ export default {
     special_pokopia: {
       name: "Pokémon Pokopia (Îles Pokopia)",
       label: "🏝️ Pokémon Pokopia (Pokopia - 300 Rég / 1025 Nat)"
+    },
+    special_new_snap: {
+      name: "New Pokémon Snap (Lental)",
+      label: "📷 New Pokémon Snap (Lental - 234 Photodex)"
     }
   }
 };

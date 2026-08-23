@@ -203,6 +203,34 @@ export const LANDINGS_DATA = [
     relatedSlugs: ["legends-z-a-pokedex", "sinnoh-pokedex", "pokedex-tracker", "shiny-tracker"]
   },
   {
+    slug: "new-pokemon-snap-pokedex",
+    title: "New Pokémon Snap Photodex Tracker (Lental) | MyPokeLog",
+    description: "Complete New Pokémon Snap Photodex tracker with all 234 Pokémon from the Lental region.",
+    primaryKeyword: "New Pokémon Snap Photodex Tracker",
+    h1: "New Pokémon Snap Photodex Tracker",
+    badge: "Lental Photodex (234)",
+    subtitle: "Track your Lental Photodex and all 234 Pokémon species in New Pokémon Snap.",
+    gameKey: "special_new_snap",
+    dexMode: "regional",
+    ctaText: "Track Lental Photodex",
+    heroHighlight: "234 Lental Pokémon · Photodex Tracker",
+    contentBlocks: [
+      "New Pokémon Snap takes photographers on an ecological expedition through the Lental region.",
+      "MyPokeLog features a complete Lental Photodex tracker containing all 234 Pokémon entries (#001 Vivillon to #234 Zeraora), including the 2.0.0 update.",
+      "Track your progress toward photographing every species in Lental."
+    ],
+    features: [
+      { icon: "📷", title: "Lental Photodex", text: "Complete 1-234 Photodex numbering." },
+      { icon: "🌿", title: "Update 2.0.0 Support", text: "Includes all 20 expansion species (#215-#234)." },
+      { icon: "✨", title: "Progress Saving", text: "Save and export your Lental Photodex completion." }
+    ],
+    faq: [
+      { q: "How many Pokémon are in New Pokémon Snap?", a: "The Lental Photodex contains 234 Pokémon species (214 in the original game + 20 added in update 2.0.0)." },
+      { q: "What is #234 in the Lental Photodex?", a: "Zeraora is entry #234 in the Lental Photodex." }
+    ],
+    relatedSlugs: ["legends-arceus-pokedex", "pokedex-tracker", "shiny-tracker"]
+  },
+  {
     slug: "sword-shield-pokedex",
     title: "Sword & Shield Pokédex Tracker (Galar, Armor, Tundra) | MyPokeLog",
     description: "Pokédex tracker for Pokémon Sword & Shield. Track Galar (400), Isle of Armor (211), and Crown Tundra (210) completion.",

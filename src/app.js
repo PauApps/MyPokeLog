@@ -252,6 +252,7 @@ function refreshUI() {
       caughtSet,
       filters,
       currentDexMode,
+      gameKey: currentGameKey,
       onToggleCaught: handleToggleCaught,
       onOpenModal: handleOpenModal
     });

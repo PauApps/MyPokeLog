@@ -52,6 +52,7 @@ const LEGACY_DEX_STORAGE_MAP = {
   'pokedex_caught_special_hisui':   'dex_special_hisui_main',
   'pokedex_caught_special_legends_za': 'dex_special_za_lumiose',
   'pokedex_caught_special_pokopia': 'dex_special_pokopia_main',
+  'pokedex_caught_special_new_snap': 'dex_special_snap_main',
   // Also handle old variants from earlier refactors
   'pokedex_caught_gen3_kanto':      'dex_gen1_frlg_kanto',
   'pokedex_caught_gen7_letsgo':     'dex_gen1_letsgo_kanto',
@@ -60,6 +61,7 @@ const LEGACY_DEX_STORAGE_MAP = {
   'pokedex_caught_gen8_hisui':      'dex_special_hisui_main',
   'pokedex_caught_legends_za':      'dex_special_za_lumiose',
   'pokedex_caught_pokopia':         'dex_special_pokopia_main',
+  'pokedex_caught_new_snap':        'dex_special_snap_main',
 };
 
 /**

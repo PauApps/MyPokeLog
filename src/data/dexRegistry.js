@@ -63,6 +63,7 @@ export const DEX_REGISTRY = {
   legends_za:         REGIONAL_DEXES.legends_za,      // 232 (Lumiose)
   hyperspace:         REGIONAL_DEXES.hyperspace,      // 132
   pokopia:            REGIONAL_DEXES.pokopia,         // 300
+  lental_photodex:    REGIONAL_DEXES.lental_photodex, // 234 (New Pokémon Snap)
 
   // ── National Dexes (game-specific) ────────────────────
   // Generated as sequential ranges — NOT a universal National Dex.

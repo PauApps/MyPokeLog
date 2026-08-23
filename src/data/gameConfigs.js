@@ -290,6 +290,15 @@ export const GAME_CONFIGS = {
     dexes: [
       { id: 'special_pokopia_main',  name: 'Pokédex',           type: 'regional', storageKey: 'dex_special_pokopia_main',  dexKey: 'pokopia' }
     ]
+  },
+
+  special_new_snap: {
+    key: "special_new_snap",
+    get name() { return getLocalizedGameName("special_new_snap"); },
+    get regionalDexName() { return getLocalizedRegionName("special_new_snap"); },
+    dexes: [
+      { id: 'special_snap_main',     name: 'Fotodex de Lental', type: 'regional', storageKey: 'dex_special_snap_main',     dexKey: 'lental_photodex' }
+    ]
   }
 };
 
@@ -369,7 +378,8 @@ export const GEN_ERA_MAPPING = {
     games: [
       { key: "special_hisui",      label: "📜 Pokémon Leyendas: Arceus (Hisui - 242)" },
       { key: "special_legends_za", label: "⚡ Pokémon Leyendas: Z-A (Luminalia - 232)" },
-      { key: "special_pokopia",    label: "🏝️ Pokémon Pokopia (Pokopia - 300)" }
+      { key: "special_pokopia",    label: "🏝️ Pokémon Pokopia (Pokopia - 300)" },
+      { key: "special_new_snap",   label: "📷 New Pokémon Snap (Lental - 234)" }
     ]
   }
 };
@@ -419,7 +429,8 @@ const RAW_GAME_NAMES = {
   gen9_blueberry: "Gen 9: Escarlata / Púrpura — DLC 2: El disco índigo",
   special_hisui: "Pokémon Leyendas: Arceus",
   special_legends_za: "Pokémon Leyendas: Z-A",
-  special_pokopia: "Pokémon Pokopia"
+  special_pokopia: "Pokémon Pokopia",
+  special_new_snap: "New Pokémon Snap"
 };
 
 export function getLocalizedGameName(gameKey) {
@@ -448,7 +459,7 @@ export function getLocalizedRegionName(gameOrRegionKey) {
     gen7_alola_original: 'original_alola', gen7_alola_updated: 'updated_alola',
     gen8_galar: 'galar', gen8_isle_of_armor: 'isle_of_armor', gen8_crown_tundra: 'crown_tundra',
     gen9_paldea: 'paldea', gen9_kitakami: 'kitakami', gen9_blueberry: 'blueberry',
-    special_hisui: 'hisui', special_legends_za: 'lumiose', special_pokopia: 'pokopia'
+    special_hisui: 'hisui', special_legends_za: 'lumiose', special_pokopia: 'pokopia', special_new_snap: 'lental'
   };
   const regKey = regionMap[gameOrRegionKey] || gameOrRegionKey || 'kanto';
   const val = t(`regions.${regKey}`);

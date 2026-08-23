@@ -1,5 +1,6 @@
 import { TYPE_COLORS } from '../data/constants.js';
 import { getPrimarySpriteUrl, handleImageError } from '../services/spriteService.js';
+import { resolvePokemonForm } from '../services/pokemonFormService.js';
 import { isGlobalShiny } from './themeUI.js';
 import { getIcon } from './icons.js';
 import { t } from '../i18n/i18nService.js';
@@ -31,6 +32,7 @@ export function renderGrid(options) {
     caughtSet,
     filters,
     currentDexMode,
+    gameKey,
     onToggleCaught,
     onOpenModal
   } = options;
@@ -95,7 +97,8 @@ export function renderGrid(options) {
       typesHTML += `<span class="type-pill" style="border-color: ${color2}; color: ${color2};">${tType2}</span>`;
     }
 
-    const spriteUrl = getPrimarySpriteUrl(p.nationalNum, shinyMode);
+    const formInfo = resolvePokemonForm(p.nationalNum, gameKey);
+    const spriteUrl = getPrimarySpriteUrl(formInfo.spriteId, shinyMode);
     const natIdStr = String(p.nationalNum).padStart(3, '0');
 
     card.innerHTML = `
@@ -129,7 +132,7 @@ export function renderGrid(options) {
 
     const spriteImg = card.querySelector('.pokemon-card-sprite');
     spriteImg.addEventListener('error', function() {
-      handleImageError(this, p.nationalNum, false, shinyMode);
+      handleImageError(this, formInfo.spriteId, false, shinyMode, p.nationalNum);
     });
 
     const infoBtn = card.querySelector('.btn-card-info');

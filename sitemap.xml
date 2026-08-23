@@ -41,6 +41,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://mypokelog.app/new-pokemon-snap-pokedex</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://mypokelog.app/sword-shield-pokedex</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>

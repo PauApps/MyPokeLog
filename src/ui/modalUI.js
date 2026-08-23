@@ -235,6 +235,13 @@ function renderModalUI(p, apiDetails, encountersData, speciesData, context) {
         </button>
       </div>
 
+      <div class="modal-shiny-row">
+        <button type="button" class="btn-modal-shiny-toggle ${currentModalShiny ? 'active' : ''}" id="modal-shiny-toggle-btn" title="${t('buttons.shinyToggle')}" aria-label="Shiny">
+          ${getIcon('sparkles')}
+          <span>Shiny</span>
+        </button>
+      </div>
+
       <div class="modal-title-section">
         <h2 class="modal-pokemon-name">${p.name}</h2>
         <div class="modal-pokemon-category">${categoryText}</div>
@@ -304,6 +311,14 @@ function renderModalUI(p, apiDetails, encountersData, speciesData, context) {
   if (heroImg) {
     heroImg.addEventListener('error', function() {
       handleImageError(this, formInfo.spriteId, currentModalShiny, currentModalShiny, p.id);
+    });
+  }
+
+  const shinyToggleBtn = modalContainer.querySelector('#modal-shiny-toggle-btn');
+  if (shinyToggleBtn && heroImg) {
+    shinyToggleBtn.addEventListener('click', () => {
+      const isShinyNow = toggleModalShiny(heroImg, activeGameKey);
+      shinyToggleBtn.classList.toggle('active', isShinyNow);
     });
   }
 

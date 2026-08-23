@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mypokelog-v3.3';
+const CACHE_NAME = 'mypokelog-v3.5';
 
 // App Shell assets to precache for 100% offline support
 const PRECACHE_ASSETS = [

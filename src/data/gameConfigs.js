@@ -31,6 +31,7 @@ export const GAME_CONFIGS = {
     key: "gen1_rby",
     get name() { return getLocalizedGameName("gen1_rby"); },
     get regionalDexName() { return getLocalizedRegionName("gen1_rby"); },
+    versions: ['red', 'blue', 'yellow'],
     dexes: [
       { id: 'gen1_rby_kanto',        name: 'Kanto',   type: 'regional', storageKey: 'dex_gen1_rby_kanto',        dexKey: 'kanto' }
     ]
@@ -40,6 +41,7 @@ export const GAME_CONFIGS = {
     key: "gen1_leafgreen",
     get name() { return getLocalizedGameName("gen1_leafgreen"); },
     get regionalDexName() { return getLocalizedRegionName("gen1_leafgreen"); },
+    versions: ['firered', 'leafgreen'],
     dexes: [
       { id: 'gen1_frlg_kanto',       name: 'Kanto',   type: 'regional', storageKey: 'dex_gen1_frlg_kanto',       dexKey: 'kanto' },
       { id: 'gen1_frlg_national',    name: 'Nacional', type: 'national', storageKey: 'dex_gen1_frlg_national',    dexKey: 'national_386' }
@@ -50,6 +52,7 @@ export const GAME_CONFIGS = {
     key: "gen1_letsgo",
     get name() { return getLocalizedGameName("gen1_letsgo"); },
     get regionalDexName() { return getLocalizedRegionName("gen1_letsgo"); },
+    versions: ['lets-go-pikachu', 'lets-go-eevee'],
     dexes: [
       { id: 'gen1_letsgo_kanto',     name: 'Kanto',   type: 'regional', storageKey: 'dex_gen1_letsgo_kanto',     dexKey: 'letsgo_kanto' }
     ]
@@ -63,6 +66,7 @@ export const GAME_CONFIGS = {
     key: "gen2_gsc",
     get name() { return getLocalizedGameName("gen2_gsc"); },
     get regionalDexName() { return getLocalizedRegionName("gen2_gsc"); },
+    versions: ['gold', 'silver', 'crystal'],
     dexes: [
       { id: 'gen2_gsc_johto',        name: 'Johto',   type: 'regional', storageKey: 'dex_gen2_gsc_johto',        dexKey: 'original_johto' }
     ]
@@ -72,6 +76,7 @@ export const GAME_CONFIGS = {
     key: "gen2_hgss",
     get name() { return getLocalizedGameName("gen2_hgss"); },
     get regionalDexName() { return getLocalizedRegionName("gen2_hgss"); },
+    versions: ['heartgold', 'soulsilver'],
     dexes: [
       { id: 'gen2_hgss_johto',       name: 'Johto',   type: 'regional', storageKey: 'dex_gen2_hgss_johto',       dexKey: 'updated_johto' },
       { id: 'gen2_hgss_national',    name: 'Nacional', type: 'national', storageKey: 'dex_gen2_hgss_national',    dexKey: 'national_493' }
@@ -86,6 +91,7 @@ export const GAME_CONFIGS = {
     key: "gen3_emerald",
     get name() { return getLocalizedGameName("gen3_emerald"); },
     get regionalDexName() { return getLocalizedRegionName("gen3_emerald"); },
+    versions: ['ruby', 'sapphire', 'emerald'],
     dexes: [
       { id: 'gen3_rse_hoenn',        name: 'Hoenn',   type: 'regional', storageKey: 'dex_gen3_rse_hoenn',        dexKey: 'hoenn' },
       { id: 'gen3_rse_national',     name: 'Nacional', type: 'national', storageKey: 'dex_gen3_rse_national',     dexKey: 'national_386' }
@@ -96,6 +102,7 @@ export const GAME_CONFIGS = {
     key: "gen3_roza",
     get name() { return getLocalizedGameName("gen3_roza"); },
     get regionalDexName() { return getLocalizedRegionName("gen3_roza"); },
+    versions: ['omega-ruby', 'alpha-sapphire'],
     dexes: [
       { id: 'gen3_oras_hoenn',       name: 'Hoenn',   type: 'regional', storageKey: 'dex_gen3_oras_hoenn',       dexKey: 'updated_hoenn' },
       { id: 'gen3_oras_national',    name: 'Nacional', type: 'national', storageKey: 'dex_gen3_oras_national',    dexKey: 'national_721' }
@@ -110,6 +117,7 @@ export const GAME_CONFIGS = {
     key: "gen4_sinnoh_original",
     get name() { return getLocalizedGameName("gen4_sinnoh_original"); },
     get regionalDexName() { return getLocalizedRegionName("gen4_sinnoh_original"); },
+    versions: ['diamond', 'pearl'],
     dexes: [
       { id: 'gen4_dp_sinnoh',        name: 'Sinnoh',  type: 'regional', storageKey: 'dex_gen4_dp_sinnoh',        dexKey: 'original_sinnoh' },
       { id: 'gen4_dp_national',      name: 'Nacional', type: 'national', storageKey: 'dex_gen4_dp_national',      dexKey: 'national_493' }
@@ -120,6 +128,7 @@ export const GAME_CONFIGS = {
     key: "gen4_sinnoh_extended",
     get name() { return getLocalizedGameName("gen4_sinnoh_extended"); },
     get regionalDexName() { return getLocalizedRegionName("gen4_sinnoh_extended"); },
+    versions: ['platinum'],
     dexes: [
       { id: 'gen4_platinum_sinnoh',  name: 'Sinnoh',  type: 'regional', storageKey: 'dex_gen4_platinum_sinnoh',  dexKey: 'extended_sinnoh' },
       { id: 'gen4_platinum_national',name: 'Nacional', type: 'national', storageKey: 'dex_gen4_platinum_national',dexKey: 'national_493' }
@@ -130,6 +139,7 @@ export const GAME_CONFIGS = {
     key: "gen4_bdsp",
     get name() { return getLocalizedGameName("gen4_bdsp"); },
     get regionalDexName() { return getLocalizedRegionName("gen4_bdsp"); },
+    versions: ['brilliant-diamond', 'shining-pearl'],
     dexes: [
       { id: 'gen4_bdsp_sinnoh',      name: 'Sinnoh',  type: 'regional', storageKey: 'dex_gen4_bdsp_sinnoh',      dexKey: 'original_sinnoh' },
       { id: 'gen4_bdsp_national',    name: 'Nacional', type: 'national', storageKey: 'dex_gen4_bdsp_national',    dexKey: 'national_493' }
@@ -144,6 +154,7 @@ export const GAME_CONFIGS = {
     key: "gen5_unova_original",
     get name() { return getLocalizedGameName("gen5_unova_original"); },
     get regionalDexName() { return getLocalizedRegionName("gen5_unova_original"); },
+    versions: ['black', 'white'],
     dexes: [
       { id: 'gen5_bw_unova',         name: 'Teselia', type: 'regional', storageKey: 'dex_gen5_bw_unova',         dexKey: 'original_unova' },
       { id: 'gen5_bw_national',      name: 'Nacional', type: 'national', storageKey: 'dex_gen5_bw_national',      dexKey: 'national_649' }
@@ -154,6 +165,7 @@ export const GAME_CONFIGS = {
     key: "gen5_unova_updated",
     get name() { return getLocalizedGameName("gen5_unova_updated"); },
     get regionalDexName() { return getLocalizedRegionName("gen5_unova_updated"); },
+    versions: ['black-2', 'white-2'],
     dexes: [
       { id: 'gen5_b2w2_unova',       name: 'Teselia', type: 'regional', storageKey: 'dex_gen5_b2w2_unova',       dexKey: 'updated_unova' },
       { id: 'gen5_b2w2_national',    name: 'Nacional', type: 'national', storageKey: 'dex_gen5_b2w2_national',    dexKey: 'national_649' }
@@ -168,6 +180,7 @@ export const GAME_CONFIGS = {
     key: "gen6_kalos",
     get name() { return getLocalizedGameName("gen6_kalos"); },
     get regionalDexName() { return getLocalizedRegionName("gen6_kalos"); },
+    versions: ['x', 'y'],
     dexes: [
       { id: 'gen6_xy_central',       name: 'Kalos Central',  type: 'regional', storageKey: 'dex_gen6_xy_central',       dexKey: 'kalos_central' },
       { id: 'gen6_xy_coastal',       name: 'Kalos Costera',  type: 'regional', storageKey: 'dex_gen6_xy_coastal',       dexKey: 'kalos_coastal' },
@@ -184,6 +197,7 @@ export const GAME_CONFIGS = {
     key: "gen7_alola_original",
     get name() { return getLocalizedGameName("gen7_alola_original"); },
     get regionalDexName() { return getLocalizedRegionName("gen7_alola_original"); },
+    versions: ['sun', 'moon'],
     dexes: [
       { id: 'gen7_sm_alola',         name: 'Alola',   type: 'regional', storageKey: 'dex_gen7_sm_alola',         dexKey: 'original_alola' }
     ]
@@ -193,6 +207,7 @@ export const GAME_CONFIGS = {
     key: "gen7_alola_updated",
     get name() { return getLocalizedGameName("gen7_alola_updated"); },
     get regionalDexName() { return getLocalizedRegionName("gen7_alola_updated"); },
+    versions: ['ultra-sun', 'ultra-moon'],
     dexes: [
       { id: 'gen7_usum_alola',       name: 'Alola',   type: 'regional', storageKey: 'dex_gen7_usum_alola',       dexKey: 'updated_alola' }
     ]
@@ -206,6 +221,7 @@ export const GAME_CONFIGS = {
     key: "gen8_galar",
     get name() { return getLocalizedGameName("gen8_galar"); },
     get regionalDexName() { return getLocalizedRegionName("gen8_galar"); },
+    versions: ['sword', 'shield'],
     dexes: [
       { id: 'gen8_swsh_galar',       name: 'Galar',              type: 'regional', storageKey: 'dex_gen8_swsh_galar',       dexKey: 'galar' }
     ]
@@ -215,6 +231,7 @@ export const GAME_CONFIGS = {
     key: "gen8_isle_of_armor",
     get name() { return getLocalizedGameName("gen8_isle_of_armor"); },
     get regionalDexName() { return getLocalizedRegionName("gen8_isle_of_armor"); },
+    versions: ['the-isle-of-armor', 'sword', 'shield'],
     dexes: [
       { id: 'gen8_armor_isle',       name: 'Isla de la Armadura', type: 'regional', storageKey: 'dex_gen8_armor_isle',       dexKey: 'isle_of_armor' }
     ]
@@ -224,6 +241,7 @@ export const GAME_CONFIGS = {
     key: "gen8_crown_tundra",
     get name() { return getLocalizedGameName("gen8_crown_tundra"); },
     get regionalDexName() { return getLocalizedRegionName("gen8_crown_tundra"); },
+    versions: ['the-crown-tundra', 'sword', 'shield'],
     dexes: [
       { id: 'gen8_tundra_crown',     name: 'Corona de las Nieves', type: 'regional', storageKey: 'dex_gen8_tundra_crown',     dexKey: 'crown_tundra' }
     ]
@@ -237,6 +255,7 @@ export const GAME_CONFIGS = {
     key: "gen9_paldea",
     get name() { return getLocalizedGameName("gen9_paldea"); },
     get regionalDexName() { return getLocalizedRegionName("gen9_paldea"); },
+    versions: ['scarlet', 'violet'],
     dexes: [
       { id: 'gen9_sv_paldea',        name: 'Paldea',            type: 'regional', storageKey: 'dex_gen9_sv_paldea',        dexKey: 'paldea' }
     ]
@@ -246,6 +265,7 @@ export const GAME_CONFIGS = {
     key: "gen9_kitakami",
     get name() { return getLocalizedGameName("gen9_kitakami"); },
     get regionalDexName() { return getLocalizedRegionName("gen9_kitakami"); },
+    versions: ['the-teal-mask', 'scarlet', 'violet'],
     dexes: [
       { id: 'gen9_dlc1_kitakami',    name: 'Kitakami',          type: 'regional', storageKey: 'dex_gen9_dlc1_kitakami',    dexKey: 'kitakami' }
     ]
@@ -255,6 +275,7 @@ export const GAME_CONFIGS = {
     key: "gen9_blueberry",
     get name() { return getLocalizedGameName("gen9_blueberry"); },
     get regionalDexName() { return getLocalizedRegionName("gen9_blueberry"); },
+    versions: ['the-indigo-disk', 'scarlet', 'violet'],
     dexes: [
       { id: 'gen9_dlc2_blueberry',   name: 'Academia Arándano', type: 'regional', storageKey: 'dex_gen9_dlc2_blueberry',   dexKey: 'blueberry' }
     ]
@@ -268,6 +289,7 @@ export const GAME_CONFIGS = {
     key: "special_hisui",
     get name() { return getLocalizedGameName("special_hisui"); },
     get regionalDexName() { return getLocalizedRegionName("special_hisui"); },
+    versions: ['legends-arceus'],
     dexes: [
       { id: 'special_hisui_main',    name: 'Hisui',             type: 'regional', storageKey: 'dex_special_hisui_main',    dexKey: 'hisui' }
     ]
@@ -277,6 +299,7 @@ export const GAME_CONFIGS = {
     key: "special_legends_za",
     get name() { return getLocalizedGameName("special_legends_za"); },
     get regionalDexName() { return getLocalizedRegionName("special_legends_za"); },
+    versions: ['legends-z-a'],
     dexes: [
       { id: 'special_za_lumiose',    name: 'Luminalia',         type: 'regional', storageKey: 'dex_special_za_lumiose',    dexKey: 'legends_za' },
       { id: 'special_za_hyperspace', name: 'Hiperespacio',      type: 'regional', storageKey: 'dex_special_za_hyperspace', dexKey: 'hyperspace' }
@@ -287,6 +310,7 @@ export const GAME_CONFIGS = {
     key: "special_pokopia",
     get name() { return getLocalizedGameName("special_pokopia"); },
     get regionalDexName() { return getLocalizedRegionName("special_pokopia"); },
+    versions: [],
     dexes: [
       { id: 'special_pokopia_main',  name: 'Pokédex',           type: 'regional', storageKey: 'dex_special_pokopia_main',  dexKey: 'pokopia' }
     ]
@@ -296,6 +320,7 @@ export const GAME_CONFIGS = {
     key: "special_new_snap",
     get name() { return getLocalizedGameName("special_new_snap"); },
     get regionalDexName() { return getLocalizedRegionName("special_new_snap"); },
+    versions: [],
     dexes: [
       { id: 'special_snap_main',     name: 'Fotodex de Lental', type: 'regional', storageKey: 'dex_special_snap_main',     dexKey: 'lental_photodex' }
     ]

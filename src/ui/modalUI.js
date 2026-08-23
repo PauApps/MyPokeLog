@@ -1,4 +1,4 @@
-import { POKEMON_DATA } from '../data/pokemonData.js';
+import { POKEMON_DATA, getPokemonById } from '../data/pokemonData.js';
 import { TYPE_COLORS } from '../data/constants.js';
 import { getPrimarySpriteUrl, handleImageError } from '../services/spriteService.js';
 import { resolvePokemonForm } from '../services/pokemonFormService.js';
@@ -11,6 +11,7 @@ import { getLocalizedGameName } from '../data/gameConfigs.js';
 let activePokemonId = null;
 let activeGameKey = null;
 let currentModalShiny = false;
+let previousFocusedElement = null;
 
 function padId(id) {
   return String(id).padStart(3, '0');
@@ -69,11 +70,15 @@ export function openModal(id, options) {
     onToggleCaught
   } = options;
 
+  if (document.activeElement && document.activeElement !== document.body) {
+    previousFocusedElement = document.activeElement;
+  }
+
   activePokemonId = id;
   activeGameKey = gameConfig?.key || options?.gameKey || null;
   currentModalShiny = isGlobalShiny();
 
-  const p = POKEMON_DATA.find(item => item.id === id);
+  const p = getPokemonById(id);
   if (!p) return;
 
   const { modalOverlay, modalContainer } = modalElements;
@@ -89,6 +94,10 @@ export function openModal(id, options) {
     onToggleCaught,
     options
   });
+
+  // Focus close button for accessibility
+  const closeBtn = modalContainer.querySelector('#modal-close-btn');
+  if (closeBtn) closeBtn.focus();
 
   // Fetch API details asynchronously
   Promise.all([
@@ -131,6 +140,10 @@ export function closeModal(modalElements) {
     modalOverlay.classList.remove('active');
   }
   document.body.style.overflow = '';
+  if (previousFocusedElement && typeof previousFocusedElement.focus === 'function') {
+    previousFocusedElement.focus();
+    previousFocusedElement = null;
+  }
 }
 
 function renderModalUI(p, apiDetails, encountersData, speciesData, context) {
@@ -144,17 +157,17 @@ function renderModalUI(p, apiDetails, encountersData, speciesData, context) {
   const padNum = padId(p.id);
 
   // 1. Category / Genera
-  let categoryText = t('modals.detail.defaultCategory', { type: t(`types.${p.type1}`) });
+  let categoryText = t('modals.detail.loading');
   if (speciesData && speciesData.genera) {
-    const genEntry = speciesData.genera.find(g => g.language.name === currentLang) ||
-                     speciesData.genera.find(g => g.language.name === 'es') ||
-                     speciesData.genera.find(g => g.language.name === 'en');
-    if (genEntry) {
-      categoryText = genEntry.genus;
-    }
+    const genus = speciesData.genera.find(g => g.language.name === currentLang) || 
+                  speciesData.genera.find(g => g.language.name === 'es') || 
+                  speciesData.genera.find(g => g.language.name === 'en');
+    if (genus) categoryText = genus.genus;
+  } else if (!speciesData) {
+    categoryText = `${p.name} #${padNum}`;
   }
 
-  // 2. Type pills
+  // 2. Types
   const tType1 = t(`types.${p.type1}`);
   const color1 = TYPE_COLORS[p.type1] || '#78c850';
   let typesHTML = `<span class="type-pill" style="border-color: ${color1}; color: ${color1};">${tType1}</span>`;
@@ -167,15 +180,19 @@ function renderModalUI(p, apiDetails, encountersData, speciesData, context) {
   // 3. Region
   const regionName = getRegionForPokemon(p.id, gameConfig);
 
-  // 4. How to get
+  // 4. How to get (Encounters)
   let howToGetText = SPECIAL_OBTAIN_METHODS[p.id] ? (SPECIAL_OBTAIN_METHODS[p.id][currentLang] || SPECIAL_OBTAIN_METHODS[p.id].es) : null;
   if (!howToGetText && encountersData && Array.isArray(encountersData) && encountersData.length > 0) {
-    const targetVersions = gameConfig.versions || [];
-    const matchedEnc = encountersData.find(enc => enc.version_details.some(vd => targetVersions.includes(vd.version.name))) || encountersData[0];
-    if (matchedEnc) {
-      const locName = matchedEnc.location_area.name.replace(/-/g, ' ');
-      const formattedLoc = locName.charAt(0).toUpperCase() + locName.slice(1);
-      howToGetText = `${formattedLoc}.`;
+    const targetVersions = (gameConfig && Array.isArray(gameConfig.versions)) ? gameConfig.versions : [];
+    if (targetVersions.length > 0) {
+      const matchedEnc = encountersData.find(enc => 
+        enc.version_details && enc.version_details.some(vd => targetVersions.includes(vd.version.name))
+      );
+      if (matchedEnc) {
+        const locName = matchedEnc.location_area.name.replace(/-/g, ' ');
+        const formattedLoc = locName.charAt(0).toUpperCase() + locName.slice(1);
+        howToGetText = `${formattedLoc}.`;
+      }
     }
   }
   if (!howToGetText) {

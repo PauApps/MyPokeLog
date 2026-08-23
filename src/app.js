@@ -1,10 +1,9 @@
-import { POKEMON_DATA } from './data/pokemonData.js';
+import { getPokemonById } from './data/pokemonData.js';
 import { GAME_CONFIGS, GEN_ERA_MAPPING, getFirstDex, getDexConfig, getLocalizedGameName, getLocalizedRegionName } from './data/gameConfigs.js';
 import { DEX_REGISTRY } from './data/dexRegistry.js';
 import {
   loadSelectedGame, saveSelectedGame,
   loadSelectedDex, saveSelectedDex,
-  loadDexMode, saveDexMode,
   loadCaughtSet, saveCaughtSet,
   syncGameDexes, togglePokemonInGame,
   generateExportJSON, downloadExportJSONFile,
@@ -33,7 +32,7 @@ if (!GAME_CONFIGS[currentGameKey]) {
   currentGameKey = 'gen1_leafgreen';
 }
 
-// Multi-dex state: active dex within the current game
+// Multi-dex state: active dex within the current game (single source of truth)
 let currentDexId = loadSelectedDex(currentGameKey) || null;
 let currentDexConfig = null; // populated below after validation
 
@@ -50,9 +49,6 @@ currentDexConfig = resolveDexConfig(currentGameKey, currentDexId);
 if (currentDexConfig) currentDexId = currentDexConfig.id;
 
 let caughtSet = loadCaughtSet(currentDexConfig);
-
-// Legacy: kept for shareService compatibility (always 'regional')
-let currentDexMode = 'regional';
 
 let filters = {
   query: '',
@@ -173,7 +169,7 @@ function getActivePokedexList() {
   if (!ids || ids.length === 0) return [];
 
   return ids.map((natId, idx) => {
-    const p = POKEMON_DATA.find(item => item.id === natId);
+    const p = getPokemonById(natId);
     return {
       displayId: padId(idx + 1),
       nationalNum: natId,
@@ -251,7 +247,6 @@ function refreshUI() {
       activeList,
       caughtSet,
       filters,
-      currentDexMode,
       gameKey: currentGameKey,
       onToggleCaught: handleToggleCaught,
       onOpenModal: handleOpenModal
@@ -355,7 +350,7 @@ function handleSelectLanguage(langCode) {
 // User Interactions & Actions
 // ==========================================
 function handleToggleCaught(id, shouldBeCaught) {
-  const p = POKEMON_DATA.find(item => item.id === id);
+  const p = getPokemonById(id);
   const name = p ? p.name : `#${id}`;
 
   if (shouldBeCaught) {
@@ -570,7 +565,8 @@ function updateQuickFilterPillsUI() {
   }
 
   if (pillFilterGen && pillFilterGenLabel) {
-    if (currentDexMode === 'national') {
+    const isNational = currentDexConfig ? currentDexConfig.type === 'national' : false;
+    if (isNational) {
       pillFilterGen.style.display = 'inline-flex';
       pillFilterGenLabel.textContent = filters.genVal === 'all' ? 'Todas las Gen' : `Gen ${filters.genVal}`;
       pillFilterGen.classList.toggle('active', filters.genVal !== 'all');
@@ -626,7 +622,7 @@ function handleExportGame() {
   try {
     const gConfig = GAME_CONFIGS[currentGameKey];
     const dexIds = DEX_REGISTRY[currentDexConfig ? currentDexConfig.dexKey : ''] || [];
-    const jsonObj = generateExportJSON(gConfig, currentDexConfig, dexIds, caughtSet, POKEMON_DATA);
+    const jsonObj = generateExportJSON(gConfig, currentDexConfig, dexIds, caughtSet);
     const titleName = gConfig ? `${gConfig.name} (${currentDexConfig ? currentDexConfig.name : ''})` : '';
     if (exportGameModalTitle) exportGameModalTitle.textContent = `${t('modals.exportGame.title')} — ${titleName}`;
     if (jsonGameExportCode) jsonGameExportCode.textContent = JSON.stringify(jsonObj, null, 2);
@@ -674,7 +670,7 @@ function processJSONImport(jsonStr) {
 function handleShareAction() {
   try {
     const activeList = getActivePokedexList();
-    const shareUrl = generateShareUrl(currentGameKey, currentDexMode, activeList, caughtSet);
+    const shareUrl = generateShareUrl(currentGameKey, currentDexId, activeList, caughtSet);
     const gName = getLocalizedGameName(currentGameKey);
     const count = activeList.filter(p => caughtSet.has(p.nationalNum)).length;
     const pct = activeList.length > 0 ? ((count / activeList.length) * 100).toFixed(1) : '0';
@@ -878,13 +874,13 @@ function setupEventListeners() {
   // Header Mode Tag Click (Mobile & Desktop)
   if (headerGenTag) {
     headerGenTag.addEventListener('click', () => {
-      handleToggleDexMode(currentDexMode === 'national' ? 'regional' : 'national');
+      handleToggleDexMode();
     });
   }
   const desktopHeaderGenTag = document.getElementById('desktop-header-gen-tag');
   if (desktopHeaderGenTag) {
     desktopHeaderGenTag.addEventListener('click', () => {
-      handleToggleDexMode(currentDexMode === 'national' ? 'regional' : 'national');
+      handleToggleDexMode();
     });
   }
 
@@ -899,7 +895,7 @@ function setupEventListeners() {
     copyGameJsonBtn.addEventListener('click', () => {
       const gConfig = GAME_CONFIGS[currentGameKey];
       const dexIds = DEX_REGISTRY[currentDexConfig ? currentDexConfig.dexKey : ''] || [];
-      const jsonObj = generateExportJSON(gConfig, currentDexConfig, dexIds, caughtSet, POKEMON_DATA);
+      const jsonObj = generateExportJSON(gConfig, currentDexConfig, dexIds, caughtSet);
       copyTextHelper(JSON.stringify(jsonObj, null, 2), '📋 JSON del juego copiado.');
     });
   }
@@ -908,7 +904,7 @@ function setupEventListeners() {
     downloadGameJsonBtn.addEventListener('click', () => {
       const gConfig = GAME_CONFIGS[currentGameKey];
       const dexIds = DEX_REGISTRY[currentDexConfig ? currentDexConfig.dexKey : ''] || [];
-      const jsonObj = generateExportJSON(gConfig, currentDexConfig, dexIds, caughtSet, POKEMON_DATA);
+      const jsonObj = generateExportJSON(gConfig, currentDexConfig, dexIds, caughtSet);
       downloadExportJSONFile(jsonObj, currentDexConfig ? currentDexConfig.id : 'export');
       showToast('💾 Archivo JSON descargado.');
     });
@@ -1047,29 +1043,27 @@ function checkSharedUrl() {
   }
 
   const shareCode = hash.split('share=')[1];
-  const decoded = decodeShareState(shareCode, GAME_CONFIGS, (gKey, mode) => {
-    const gConfig = GAME_CONFIGS[gKey];
-    if (!gConfig || !gConfig.dexes || gConfig.dexes.length === 0) return [];
-    const dex = gConfig.dexes.find(d => d.id === mode || d.type === mode) || gConfig.dexes[0];
-    const ids = (dex && DEX_REGISTRY[dex.dexKey]) ? DEX_REGISTRY[dex.dexKey] : [];
-    return ids.map((natId, idx) => ({
-      displayId: String(idx + 1).padStart(3, '0'),
-      nationalNum: natId
-    }));
-  });
+  const decoded = decodeShareState(shareCode, GAME_CONFIGS);
 
-  if (decoded && sharedBanner) {
+  if (!decoded) {
+    if (sharedBanner) sharedBanner.style.display = 'none';
+    showToast('Enlace compartido no válido o corrupto.');
+    return;
+  }
+
+  if (sharedBanner) {
     const gName = getLocalizedGameName(decoded.gameKey);
     const pct = decoded.total > 0 ? ((decoded.count / decoded.total) * 100).toFixed(1) : '0';
 
     currentGameKey = decoded.gameKey;
-    currentDexConfig = resolveDexConfig(currentGameKey, decoded.dexMode);
+    currentDexConfig = decoded.dexConfig || resolveDexConfig(currentGameKey, decoded.dexId);
     if (currentDexConfig) {
       currentDexId = currentDexConfig.id;
-      currentDexMode = currentDexConfig.type || 'regional';
     }
     caughtSet = decoded.caughtSet;
     currentEraKey = findGenEraForGame(currentGameKey);
+
+    const dexNameStr = currentDexConfig ? ` (${currentDexConfig.name})` : '';
 
     sharedBanner.innerHTML = `
       <div class="shared-banner-info">
@@ -1081,7 +1075,7 @@ function checkSharedUrl() {
         </span>
         <div class="shared-banner-text">
           <strong>Viendo progreso compartido:</strong>
-          <span>${decoded.count} / ${decoded.total} (${pct}%) en <em>${gName}</em>.</span>
+          <span>${decoded.count} / ${decoded.total} (${pct}%) en <em>${gName}${dexNameStr}</em>.</span>
         </div>
       </div>
       <div class="shared-banner-actions">
@@ -1109,7 +1103,6 @@ function checkSharedUrl() {
           saveSelectedDex(currentGameKey, currentDexConfig.id);
           saveCaughtSet(currentDexConfig, caughtSet);
         }
-        saveDexMode(currentDexMode);
 
         window.location.hash = '';
         sharedBanner.style.display = 'none';
@@ -1125,7 +1118,6 @@ function checkSharedUrl() {
         currentDexId = loadSelectedDex(currentGameKey);
         currentDexConfig = resolveDexConfig(currentGameKey, currentDexId);
         if (currentDexConfig) currentDexId = currentDexConfig.id;
-        currentDexMode = loadDexMode() || (currentDexConfig ? currentDexConfig.type : 'regional');
         caughtSet = loadCaughtSet(currentDexConfig);
         currentEraKey = findGenEraForGame(currentGameKey);
 
@@ -1156,10 +1148,15 @@ function init() {
     currentDexId = pDex || loadSelectedDex(currentGameKey) || null;
     currentDexConfig = resolveDexConfig(currentGameKey, currentDexId);
     if (currentDexConfig) currentDexId = currentDexConfig.id;
-  }
-  if (pMode === 'regional' || pMode === 'national') {
-    currentDexMode = pMode;
-    saveDexMode(currentDexMode);
+  } else if (pMode) {
+    const game = GAME_CONFIGS[currentGameKey];
+    if (game && game.dexes) {
+      const matched = game.dexes.find(d => d.type === pMode);
+      if (matched) {
+        currentDexConfig = matched;
+        currentDexId = matched.id;
+      }
+    }
   }
   if (pShiny === 'true') {
     setGlobalShiny(true);

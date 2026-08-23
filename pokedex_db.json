@@ -1,86 +1,100 @@
 {
-  "last_updated": "2026-08-19T17:00:24.909Z",
-  "active_game": "gen9_paldea",
-  "dex_mode": "regional",
-  "games_data": {
-    "gen9_paldea": {
-      "game_name": "Pokémon Escarlata / Púrpura (Gen 9 - Paldea)",
-      "max_pokemon": 1025,
-      "captured_count": 0,
-      "captured_ids": []
-    },
-    "special_legends_za": {
-      "game_name": "Pokémon Leyendas: Z-A (Ciudad Luminalia)",
-      "max_pokemon": 1025,
-      "captured_count": 0,
-      "captured_ids": []
-    },
-    "special_pokopia": {
-      "game_name": "Pokémon Pokopia (Islas Pokopia)",
-      "max_pokemon": 1025,
-      "captured_count": 0,
-      "captured_ids": []
-    },
-    "gen8_galar": {
-      "game_name": "Pokémon Espada / Escudo (Gen 8 - Galar)",
-      "max_pokemon": 898,
-      "captured_count": 0,
-      "captured_ids": []
-    },
-    "special_hisui": {
-      "game_name": "Pokémon Leyendas: Arceus (Gen 8 - Hisui)",
-      "max_pokemon": 898,
-      "captured_count": 0,
-      "captured_ids": []
-    },
-    "gen7_alola": {
-      "game_name": "Pokémon Sol / Luna / Ultrasol (Gen 7 - Alola)",
-      "max_pokemon": 809,
-      "captured_count": 0,
-      "captured_ids": []
-    },
-    "gen6_kalos": {
-      "game_name": "Pokémon X / Y / ROZA (Gen 6 - Kalos)",
-      "max_pokemon": 721,
-      "captured_count": 0,
-      "captured_ids": []
-    },
-    "gen5_unova": {
-      "game_name": "Pokémon Negro / Blanco / N2B2 (Gen 5 - Teselia)",
-      "max_pokemon": 649,
-      "captured_count": 0,
-      "captured_ids": []
-    },
-    "gen4_sinnoh": {
-      "game_name": "Pokémon Diamante / Perla / HGSS (Gen 4 - Sinnoh)",
-      "max_pokemon": 493,
-      "captured_count": 0,
-      "captured_ids": []
+  "meta": {
+    "app": "MyPokeLog Global Database Backup",
+    "version": "3.0",
+    "timestamp": "2026-08-23T19:00:00.000Z",
+    "url": "https://mypokelog.app",
+    "total_games_tracked": 25,
+    "total_captured_across_all_games": 0
+  },
+  "games": {
+    "gen1_rby": {
+      "gen1_rby_kanto": []
     },
     "gen1_leafgreen": {
-      "game_name": "Pokémon Verde Hoja / Rojo Fuego (Gen 3 - Kanto)",
-      "max_pokemon": 386,
-      "captured_count": 0,
-      "captured_ids": []
+      "gen1_frlg_kanto": [],
+      "gen1_frlg_national": []
     },
-    "gen3_emerald": {
-      "game_name": "Pokémon Esmeralda / Rubí / Zafiro (Gen 3 - Hoenn)",
-      "max_pokemon": 386,
-      "captured_count": 0,
-      "captured_ids": []
+    "gen1_letsgo": {
+      "gen1_letsgo_kanto": []
     },
     "gen2_gsc": {
-      "game_name": "Pokémon Oro / Plata / Cristal (Gen 2 - Johto)",
-      "max_pokemon": 251,
-      "captured_count": 0,
-      "captured_ids": []
+      "gen2_gsc_johto": []
     },
-    "gen1_rby": {
-      "game_name": "Pokémon Rojo / Azul / Amarillo (Gen 1 - Kanto)",
-      "max_pokemon": 151,
-      "captured_count": 0,
-      "captured_ids": []
+    "gen2_hgss": {
+      "gen2_hgss_johto": [],
+      "gen2_hgss_national": []
+    },
+    "gen3_emerald": {
+      "gen3_rse_hoenn": [],
+      "gen3_rse_national": []
+    },
+    "gen3_roza": {
+      "gen3_oras_hoenn": [],
+      "gen3_oras_national": []
+    },
+    "gen4_sinnoh_original": {
+      "gen4_dp_sinnoh": [],
+      "gen4_dp_national": []
+    },
+    "gen4_sinnoh_extended": {
+      "gen4_platinum_sinnoh": [],
+      "gen4_platinum_national": []
+    },
+    "gen4_bdsp": {
+      "gen4_bdsp_sinnoh": [],
+      "gen4_bdsp_national": []
+    },
+    "gen5_unova_original": {
+      "gen5_bw_unova": [],
+      "gen5_bw_national": []
+    },
+    "gen5_unova_updated": {
+      "gen5_b2w2_unova": [],
+      "gen5_b2w2_national": []
+    },
+    "gen6_kalos": {
+      "gen6_xy_central": [],
+      "gen6_xy_coastal": [],
+      "gen6_xy_mountain": [],
+      "gen6_xy_national": []
+    },
+    "gen7_alola_original": {
+      "gen7_sm_alola": []
+    },
+    "gen7_alola_updated": {
+      "gen7_usum_alola": []
+    },
+    "gen8_galar": {
+      "gen8_swsh_galar": []
+    },
+    "gen8_isle_of_armor": {
+      "gen8_armor_isle": []
+    },
+    "gen8_crown_tundra": {
+      "gen8_tundra_crown": []
+    },
+    "gen9_paldea": {
+      "gen9_sv_paldea": []
+    },
+    "gen9_kitakami": {
+      "gen9_dlc1_kitakami": []
+    },
+    "gen9_blueberry": {
+      "gen9_dlc2_blueberry": []
+    },
+    "special_hisui": {
+      "special_hisui_main": []
+    },
+    "special_legends_za": {
+      "special_za_lumiose": [],
+      "special_za_hyperspace": []
+    },
+    "special_pokopia": {
+      "special_pokopia_main": []
+    },
+    "special_new_snap": {
+      "special_snap_main": []
     }
-  },
-  "notes": "Base de datos persistente multigeneración (1 a 9 + Leyendas Z-A & Pokopia) para PokéCheck. Reemplaza el archivo pokedex_db.json en tu carpeta local para subirlo a GitHub."
+  }
 }

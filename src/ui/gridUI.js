@@ -31,7 +31,6 @@ export function renderGrid(options) {
     activeList,
     caughtSet,
     filters,
-    currentDexMode,
     gameKey,
     onToggleCaught,
     onOpenModal
@@ -86,6 +85,13 @@ export function renderGrid(options) {
     card.className = `pokemon-card ${isCaught ? 'caught' : 'pending'}`;
     card.dataset.id = p.nationalNum;
 
+    // Accessibility attributes for keyboard navigation
+    const statusText = isCaught ? t('card.caught') : t('card.pending');
+    card.setAttribute('role', 'checkbox');
+    card.setAttribute('aria-checked', String(isCaught));
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('aria-label', `${p.name}, #${p.displayId}, ${statusText}`);
+
     // Type pills with semantic outline border
     const tType1 = t(`types.${p.type1}`);
     const color1 = TYPE_COLORS[p.type1] || '#78c850';
@@ -123,7 +129,7 @@ export function renderGrid(options) {
       </div>
 
       <div class="pokemon-card-actions">
-        <button type="button" class="btn-card-info" data-id="${p.nationalNum}">
+        <button type="button" class="btn-card-info" data-id="${p.nationalNum}" aria-label="${t('card.moreInfo')} ${p.name}" title="${t('card.moreInfo')}">
           <span class="btn-icon">${getIcon('info')}</span>
           <span>${t('card.moreInfo')}</span>
         </button>
@@ -140,6 +146,15 @@ export function renderGrid(options) {
     // Clicking anywhere on the card toggles caught status
     card.addEventListener('click', () => {
       onToggleCaught(p.nationalNum, !isCaught);
+    });
+
+    // Keyboard support: Space or Enter toggles caught state
+    card.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') {
+        if (e.target.closest('.btn-card-info')) return;
+        e.preventDefault();
+        onToggleCaught(p.nationalNum, !isCaught);
+      }
     });
 
     // Clicking "Más info" opens the modal

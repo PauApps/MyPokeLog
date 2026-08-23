@@ -1,7 +1,10 @@
 /**
  * Shareable URL Service for MyPokeLog
  * Encodes/decodes Pokédex caught status into ultra-compact Base64 BitSet strings.
+ * Architecture v3.0+: gameKey + dexId + BitSet with legacy support for gameKey + dexMode.
  */
+
+import { DEX_REGISTRY } from '../data/dexRegistry.js';
 
 // Helper to convert Uint8Array to URL-safe Base64 string
 function uint8ToBase64Url(bytes) {
@@ -18,6 +21,9 @@ function uint8ToBase64Url(bytes) {
 
 // Helper to convert URL-safe Base64 string back to Uint8Array
 function base64UrlToUint8(base64Url) {
+  if (!base64Url || typeof base64Url !== 'string') {
+    throw new Error('Invalid base64 string');
+  }
   let base64 = base64Url
     .replace(/-/g, '+')
     .replace(/_/g, '/');
@@ -34,14 +40,22 @@ function base64UrlToUint8(base64Url) {
 }
 
 /**
- * Encodes current game, dexMode, and caughtSet into a compact share string.
+ * Encodes current game, dexId, and caughtSet into a compact share string.
+ * @param {string} gameKey - Game key (e.g. 'gen9_paldea')
+ * @param {string} dexId - Unique Dex ID (e.g. 'gen9_sv_paldea' or 'gen6_xy_central')
+ * @param {Array} activeList - Active list of Pokemon objects in dex order
+ * @param {Set} caughtSet - Set of caught national numbers
+ * @returns {string} Encoded share code: "gameKey:dexId:base64"
  */
-export function encodeShareState(gameKey, dexMode, activeList, caughtSet) {
+export function encodeShareState(gameKey, dexId, activeList, caughtSet) {
+  if (!gameKey || !activeList || !caughtSet) return '';
+  const effectiveDexId = dexId || 'default';
   const byteCount = Math.ceil(activeList.length / 8);
   const bytes = new Uint8Array(byteCount);
 
   activeList.forEach((p, idx) => {
-    if (caughtSet.has(p.nationalNum)) {
+    const natNum = p.nationalNum || p.id;
+    if (caughtSet.has(natNum)) {
       const byteIdx = Math.floor(idx / 8);
       const bitIdx = idx % 8;
       bytes[byteIdx] |= (1 << bitIdx);
@@ -49,45 +63,92 @@ export function encodeShareState(gameKey, dexMode, activeList, caughtSet) {
   });
 
   const b64 = uint8ToBase64Url(bytes);
-  return `${gameKey}:${dexMode}:${b64}`;
+  return `${gameKey}:${effectiveDexId}:${b64}`;
 }
 
 /**
- * Decodes a share string back into gameKey, dexMode, and caughtSet.
+ * Decodes a share string back into gameKey, dexId, dexConfig, and caughtSet.
+ * Supports both new format (gameKey:dexId:bitset) and legacy format (gameKey:dexMode:bitset).
+ * Rejects invalid games or unknown dex IDs without silent fallbacks.
+ *
+ * @param {string} shareStr - Share code string
+ * @param {Object} GAME_CONFIGS - Game configurations map
+ * @param {Function|Object} [customDexRegistryOrFn] - Optional custom DEX_REGISTRY or resolver fn
+ * @returns {Object|null} Decoded share state or null if invalid
  */
-export function decodeShareState(shareStr, GAME_CONFIGS, getPokedexListFn) {
+export function decodeShareState(shareStr, GAME_CONFIGS, customDexRegistryOrFn) {
   if (!shareStr || typeof shareStr !== 'string') return null;
 
   const parts = shareStr.split(':');
   if (parts.length < 3) return null;
 
-  const [gameKey, dexMode, b64] = parts;
-  if (!GAME_CONFIGS[gameKey]) return null;
+  const [gameKey, dexIdentifier, b64] = parts;
+  if (!gameKey || !dexIdentifier || !b64) return null;
+
+  const game = GAME_CONFIGS ? GAME_CONFIGS[gameKey] : null;
+  if (!game || !game.dexes || game.dexes.length === 0) return null;
+
+  // Resolve target dex:
+  // 1. Direct match by dex.id (new canonical format)
+  let targetDex = game.dexes.find(d => d.id === dexIdentifier);
+  let isLegacy = false;
+
+  // 2. Legacy backwards compatibility: 'regional' or 'national'
+  if (!targetDex) {
+    if (dexIdentifier === 'regional') {
+      targetDex = game.dexes[0];
+      isLegacy = true;
+    } else if (dexIdentifier === 'national') {
+      targetDex = game.dexes.find(d => d.type === 'national') || game.dexes[0];
+      isLegacy = true;
+    }
+  }
+
+  // If dex identifier could not be matched, reject cleanly (no silent fallback to wrong dex)
+  if (!targetDex) {
+    return null;
+  }
+
+  const registry = (customDexRegistryOrFn && typeof customDexRegistryOrFn === 'object')
+    ? customDexRegistryOrFn
+    : DEX_REGISTRY;
+
+  let dexIds = [];
+  if (typeof customDexRegistryOrFn === 'function') {
+    const list = customDexRegistryOrFn(gameKey, dexIdentifier);
+    dexIds = list.map(item => item.nationalNum || item.id);
+  } else {
+    dexIds = registry[targetDex.dexKey] || [];
+  }
+
+  if (!dexIds || dexIds.length === 0) {
+    return null;
+  }
 
   try {
     const bytes = base64UrlToUint8(b64);
-    const activeList = getPokedexListFn(gameKey, dexMode);
     const caughtSet = new Set();
 
-    activeList.forEach((p, idx) => {
+    dexIds.forEach((natId, idx) => {
       const byteIdx = Math.floor(idx / 8);
       const bitIdx = idx % 8;
       if (byteIdx < bytes.length) {
         if ((bytes[byteIdx] & (1 << bitIdx)) !== 0) {
-          caughtSet.add(p.nationalNum);
+          caughtSet.add(natId);
         }
       }
     });
 
     return {
       gameKey,
-      dexMode,
+      dexId: targetDex.id,
+      dexConfig: targetDex,
       caughtSet,
       count: caughtSet.size,
-      total: activeList.length
+      total: dexIds.length,
+      isLegacy
     };
   } catch (err) {
-    console.error('Error decoding share string:', err);
     return null;
   }
 }
@@ -95,9 +156,11 @@ export function decodeShareState(shareStr, GAME_CONFIGS, getPokedexListFn) {
 /**
  * Generates the full shareable URL with hash.
  */
-export function generateShareUrl(gameKey, dexMode, activeList, caughtSet) {
-  const code = encodeShareState(gameKey, dexMode, activeList, caughtSet);
-  const baseUrl = window.location.origin + window.location.pathname;
+export function generateShareUrl(gameKey, dexId, activeList, caughtSet) {
+  const code = encodeShareState(gameKey, dexId, activeList, caughtSet);
+  const baseUrl = (typeof window !== 'undefined' && window.location)
+    ? (window.location.origin + window.location.pathname)
+    : 'https://mypokelog.app/';
   return `${baseUrl}#share=${code}`;
 }
 
@@ -105,7 +168,7 @@ export function generateShareUrl(gameKey, dexMode, activeList, caughtSet) {
  * Invokes native Web Share API or falls back to Clipboard.
  */
 export async function shareProgress(shareUrl, titleText, textSummary) {
-  if (navigator.share) {
+  if (typeof navigator !== 'undefined' && navigator.share) {
     try {
       await navigator.share({
         title: titleText || 'MyPokeLog - Progreso Pokédex',
@@ -123,10 +186,14 @@ export async function shareProgress(shareUrl, titleText, textSummary) {
   }
 
   // Fallback to Clipboard API
-  try {
-    await navigator.clipboard.writeText(shareUrl);
-    return { success: true, method: 'clipboard' };
-  } catch (err) {
-    return { success: false, method: 'error' };
+  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      return { success: true, method: 'clipboard' };
+    } catch (err) {
+      return { success: false, method: 'error' };
+    }
   }
+
+  return { success: false, method: 'unsupported' };
 }

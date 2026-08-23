@@ -1,0 +1,366 @@
+/**
+ * Automated Integrity and Robustness Test Suite for MyPokeLog
+ * Validates architecture v3.0 contracts, data integrity, storage, sharing, and i18n.
+ */
+
+// 1. Setup global mocks for Node environment
+const storageMap = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+  setItem: (k, v) => { storageMap.set(k, String(v)); },
+  removeItem: (k) => { storageMap.delete(k); },
+  clear: () => { storageMap.clear(); },
+  get length() { return storageMap.size; },
+  key: (i) => Array.from(storageMap.keys())[i] || null
+};
+
+let testsPassed = 0;
+let testsFailed = 0;
+
+function assert(condition, message) {
+  if (!condition) {
+    console.error('FAIL: ' + message);
+    testsFailed++;
+    throw new Error(message);
+  } else {
+    testsPassed++;
+  }
+}
+
+async function runAllTests() {
+  console.log('--- Running MyPokeLog Integrity Test Suite ---');
+
+  // Import application modules
+  const { POKEMON_DATA, POKEMON_BY_ID, getPokemonById } = await import('../src/data/pokemonData.js');
+  const { GAME_CONFIGS, GEN_ERA_MAPPING, getLocalizedGameName } = await import('../src/data/gameConfigs.js');
+  const { DEX_REGISTRY } = await import('../src/data/dexRegistry.js');
+  const { resolvePokemonForm } = await import('../src/services/pokemonFormService.js');
+  const { encodeShareState, decodeShareState, generateShareUrl } = await import('../src/services/shareService.js');
+  const {
+    saveSelectedGame, loadSelectedGame,
+    saveSelectedDex, loadSelectedDex,
+    saveCaughtSet, loadCaughtSet,
+    syncGameDexes, togglePokemonInGame,
+    generateExportJSON, generateGlobalJSON,
+    importJSONData, runLegacyMigrations,
+    calculateAllGamesProgress
+  } = await import('../src/services/storageService.js');
+  const es = (await import('../src/i18n/locales/es.js')).default;
+  const en = (await import('../src/i18n/locales/en.js')).default;
+
+  // ========================================================
+  // Test 1: POKEMON_DATA & POKEMON_BY_ID
+  // ========================================================
+  console.log('[1/7] Testing Pokemon Data & ID Index...');
+  assert(Array.isArray(POKEMON_DATA), 'POKEMON_DATA should be an array');
+  assert(POKEMON_DATA.length === 1025, 'POKEMON_DATA must contain exactly 1025 Pokemon');
+  assert(POKEMON_BY_ID instanceof Map, 'POKEMON_BY_ID must be a Map');
+  assert(POKEMON_BY_ID.size === 1025, 'POKEMON_BY_ID must index all 1025 Pokemon');
+  
+  const pikachu = getPokemonById(25);
+  assert(pikachu && pikachu.name === 'Pikachu', 'getPokemonById(25) should return Pikachu');
+  assert(pikachu.type1 === 'Electric' && pikachu.type2 === null, 'Pikachu types must be Electric/null');
+
+  const pecharunt = getPokemonById(1025);
+  assert(pecharunt && pecharunt.name === 'Pecharunt', 'getPokemonById(1025) should return Pecharunt');
+  assert(pecharunt.type1 === 'Poison' && pecharunt.type2 === 'Ghost', 'Pecharunt types must be Poison/Ghost');
+
+  assert(getPokemonById(0) === null, 'getPokemonById(0) must return null');
+  assert(getPokemonById(1026) === null, 'getPokemonById(1026) must return null');
+  assert(getPokemonById(-5) === null, 'getPokemonById(-5) must return null');
+
+  // Verify sequential ID correctness
+  POKEMON_DATA.forEach((p, idx) => {
+    assert(p.id === idx + 1, 'Pokemon ID ' + p.id + ' must match index ' + (idx + 1));
+    assert(typeof p.name === 'string' && p.name.length > 0, 'Pokemon ' + p.id + ' must have a valid name');
+    assert(typeof p.type1 === 'string' && p.type1.length > 0, 'Pokemon ' + p.id + ' must have a valid type1');
+  });
+
+  // ========================================================
+  // Test 2: GAME_CONFIGS & DEX_REGISTRY Integrity
+  // ========================================================
+  console.log('[2/7] Testing Game Configs & Dex Registry...');
+  const gameKeys = Object.keys(GAME_CONFIGS);
+  assert(gameKeys.length >= 20, 'GAME_CONFIGS must define at least 20 games');
+
+  const allDexIds = new Set();
+  const allStorageKeys = new Set();
+
+  gameKeys.forEach(gKey => {
+    const game = GAME_CONFIGS[gKey];
+    assert(game.key === gKey, 'Game key mismatch for ' + gKey);
+    assert(typeof game.name === 'string' && game.name.length > 0, 'Game ' + gKey + ' must have a valid name getter');
+    assert(typeof game.regionalDexName === 'string' && game.regionalDexName.length > 0, 'Game ' + gKey + ' must have a regionalDexName getter');
+    assert(Array.isArray(game.versions), 'Game ' + gKey + ' must have a versions array for PokeAPI');
+    assert(Array.isArray(game.dexes) && game.dexes.length >= 1, 'Game ' + gKey + ' must define at least one Dex');
+
+    game.dexes.forEach(dex => {
+      assert(typeof dex.id === 'string' && dex.id.length > 0, 'Dex ID in ' + gKey + ' must be non-empty');
+      assert(!allDexIds.has(dex.id), 'Dex ID ' + dex.id + ' must be unique across all games');
+      allDexIds.add(dex.id);
+
+      assert(typeof dex.storageKey === 'string' && dex.storageKey.startsWith('dex_'), 'StorageKey ' + dex.storageKey + ' must start with dex_');
+      assert(!allStorageKeys.has(dex.storageKey), 'StorageKey ' + dex.storageKey + ' must be globally unique');
+      allStorageKeys.add(dex.storageKey);
+
+      assert(dex.type === 'regional' || dex.type === 'national', 'Dex type must be regional or national');
+      assert(Array.isArray(DEX_REGISTRY[dex.dexKey]), 'DEX_REGISTRY must contain entry for dexKey: ' + dex.dexKey);
+
+      const dexList = DEX_REGISTRY[dex.dexKey];
+      assert(dexList.length > 0, 'Dex list for ' + dex.dexKey + ' must not be empty');
+      
+      const seenDexIds = new Set();
+      dexList.forEach(id => {
+        assert(Number.isInteger(id) && id >= 1 && id <= 1025, 'Invalid Pokemon ID ' + id + ' in dexKey ' + dex.dexKey);
+        assert(!seenDexIds.has(id), 'Duplicate Pokemon ID ' + id + ' in dexKey ' + dex.dexKey);
+        seenDexIds.add(id);
+      });
+    });
+  });
+
+  // ========================================================
+  // Test 3: Pokemon Form Resolution Service
+  // ========================================================
+  console.log('[3/7] Testing Pokemon Form Service...');
+  // Alolan forms in Gen 7 vs Gen 1
+  const vulpixAlola = resolvePokemonForm(37, 'gen7_alola_original');
+  assert(vulpixAlola.hasForm === true && vulpixAlola.formKey === 'alola' && vulpixAlola.spriteId === 10103, 'Vulpix in Gen 7 should resolve to Alolan form (10103)');
+  const vulpixKanto = resolvePokemonForm(37, 'gen1_rby');
+  assert(vulpixKanto.hasForm === false && vulpixKanto.spriteId === 37, 'Vulpix in Gen 1 should resolve to standard 37');
+
+  // Galarian forms in Gen 8
+  const meowthGalar = resolvePokemonForm(52, 'gen8_galar');
+  assert(meowthGalar.hasForm === true && meowthGalar.formKey === 'galar' && meowthGalar.spriteId === 10161, 'Meowth in Gen 8 should resolve to Galarian form (10161)');
+  const zigGalar = resolvePokemonForm(263, 'gen8_galar');
+  assert(zigGalar.hasForm === true && zigGalar.formKey === 'galar' && zigGalar.spriteId === 10174, 'Zigzagoon in Gen 8 should resolve to Galarian form (10174)');
+
+  // Hisuian forms in Hisui
+  const voltorbHisui = resolvePokemonForm(100, 'special_hisui');
+  assert(voltorbHisui.hasForm === true && voltorbHisui.formKey === 'hisui' && voltorbHisui.spriteId === 10231, 'Voltorb in Hisui should resolve to Hisuian form (10231)');
+
+  // Paldean forms in Gen 9
+  const wooperPaldea = resolvePokemonForm(194, 'gen9_paldea');
+  assert(wooperPaldea.hasForm === true && wooperPaldea.formKey === 'paldea' && wooperPaldea.spriteId === 10253, 'Wooper in Paldea should resolve to Paldean form (10253)');
+
+  // Legends Z-A Luminalia
+  const furfrouZA = resolvePokemonForm(676, 'special_legends_za');
+  assert(furfrouZA.hasForm === false && furfrouZA.spriteId === 676, 'Furfrou in Z-A should resolve to 676');
+
+  // New Pokemon Snap (Vulpix has Alolan form)
+  const vulpixSnap = resolvePokemonForm(37, 'special_new_snap');
+  assert(vulpixSnap.hasForm === true && vulpixSnap.formKey === 'alola' && vulpixSnap.spriteId === 10103, 'Vulpix in Snap should resolve to Alolan form');
+
+  // ========================================================
+  // Test 4: Share Service (BitSet Encode / Decode / Legacy)
+  // ========================================================
+  console.log('[4/7] Testing Share Service & BitSet Codec...');
+  const testGameKey = 'gen1_leafgreen';
+  const testDex = GAME_CONFIGS[testGameKey].dexes[0];
+  const testList = DEX_REGISTRY[testDex.dexKey].map((id, idx) => ({ displayId: String(idx + 1), nationalNum: id }));
+  const testCaught = new Set([1, 4, 7, 25, 150, 151]);
+
+  const encoded = encodeShareState(testGameKey, testDex.id, testList, testCaught);
+  assert(encoded.startsWith('gen1_leafgreen:gen1_frlg_kanto:'), 'Encoded string must match gameKey:dexId:base64 format');
+
+  const decoded = decodeShareState(encoded, GAME_CONFIGS);
+  assert(decoded !== null, 'Decoded share state must not be null');
+  assert(decoded.gameKey === testGameKey, 'Decoded gameKey must match');
+  assert(decoded.dexId === testDex.id, 'Decoded dexId must match');
+  assert(decoded.caughtSet.size === testCaught.size, 'Decoded caughtSet size must match');
+  testCaught.forEach(id => {
+    assert(decoded.caughtSet.has(id), 'Decoded caughtSet must contain id ' + id);
+  });
+
+  // Legacy format support: gameKey:regional:b64
+  const legacyRegional = `${testGameKey}:regional:${encoded.split(':')[2]}`;
+  const decodedLegacyReg = decodeShareState(legacyRegional, GAME_CONFIGS);
+  assert(decodedLegacyReg !== null, 'Legacy regional decoding must succeed');
+  assert(decodedLegacyReg.isLegacy === true, 'Legacy flag must be true');
+  assert(decodedLegacyReg.dexId === testDex.id, 'Legacy regional must map to first dex');
+  assert(decodedLegacyReg.caughtSet.has(25), 'Legacy decoded set must contain Pikachu (25)');
+
+  // Legacy national format: gameKey:national:b64
+  const natDex = GAME_CONFIGS[testGameKey].dexes.find(d => d.type === 'national');
+  const natList = DEX_REGISTRY[natDex.dexKey].map(id => ({ nationalNum: id }));
+  const natCaught = new Set([1, 152, 252]);
+  const natEncoded = encodeShareState(testGameKey, natDex.id, natList, natCaught);
+  const legacyNational = `${testGameKey}:national:${natEncoded.split(':')[2]}`;
+  const decodedLegacyNat = decodeShareState(legacyNational, GAME_CONFIGS);
+  assert(decodedLegacyNat !== null, 'Legacy national decoding must succeed');
+  assert(decodedLegacyNat.dexId === natDex.id, 'Legacy national must map to national dex');
+  assert(decodedLegacyNat.caughtSet.has(252), 'Legacy national decoded set must contain Treecko (252)');
+
+  // Rejection of invalid inputs (no silent fallbacks)
+  assert(decodeShareState('invalid_game:dex:AAA', GAME_CONFIGS) === null, 'Unknown game must return null');
+  assert(decodeShareState('gen1_rby:non_existent_dex_123:AAA', GAME_CONFIGS) === null, 'Unknown dexId must return null without silent fallback');
+  assert(decodeShareState('gen1_rby:gen1_rby_kanto:???invalid_b64???', GAME_CONFIGS) === null, 'Corrupted base64 payload must return null');
+  assert(decodeShareState('', GAME_CONFIGS) === null, 'Empty string must return null');
+  assert(decodeShareState(null, GAME_CONFIGS) === null, 'Null must return null');
+
+  // ========================================================
+  // Test 5: Storage Service CRUD & Synchronization
+  // ========================================================
+  console.log('[5/7] Testing Storage Service & State Sync...');
+  storageMap.clear();
+
+  // Selected game & dex
+  saveSelectedGame('gen9_paldea');
+  assert(loadSelectedGame() === 'gen9_paldea', 'loadSelectedGame should return saved game');
+
+  const svGame = GAME_CONFIGS['gen9_paldea'];
+  const svDex = svGame.dexes[0];
+  saveSelectedDex('gen9_paldea', svDex.id);
+  assert(loadSelectedDex('gen9_paldea') === svDex.id, 'loadSelectedDex should return saved dex');
+
+  // Caught set CRUD
+  const svCaught = new Set([906, 909, 912, 1007, 1008]);
+  saveCaughtSet(svDex, svCaught);
+  const reloadedSet = loadCaughtSet(svDex);
+  assert(reloadedSet.size === 5, 'loadCaughtSet should return 5 caught pokemon');
+  assert(reloadedSet.has(1007) && reloadedSet.has(1008), 'reloaded set must contain Koraidon and Miraidon');
+
+  // Multi-dex synchronization (FRLG Kanto <-> National)
+  storageMap.clear();
+  const frlgGame = GAME_CONFIGS['gen1_leafgreen'];
+  const frlgKanto = frlgGame.dexes[0];
+  const frlgNat = frlgGame.dexes[1];
+
+  saveCaughtSet(frlgKanto, new Set([1, 4, 7]));
+  saveCaughtSet(frlgNat, new Set([1, 25, 152]));
+
+  // Sync game dexes
+  syncGameDexes(frlgGame);
+  const syncedKanto = loadCaughtSet(frlgKanto);
+  const syncedNat = loadCaughtSet(frlgNat);
+
+  // Kanto dex should now have 1, 4, 7, 25 (152 is Johto, not in Kanto dex)
+  assert(syncedKanto.has(1) && syncedKanto.has(4) && syncedKanto.has(7) && syncedKanto.has(25), 'Synced Kanto must include Pikachu (25)');
+  assert(!syncedKanto.has(152), 'Synced Kanto must NOT include Chikorita (152)');
+
+  // National dex should have 1, 4, 7, 25, 152
+  assert(syncedNat.has(1) && syncedNat.has(4) && syncedNat.has(7) && syncedNat.has(25) && syncedNat.has(152), 'Synced National must include all shared catches');
+
+  // Toggle in game helper
+  togglePokemonInGame(frlgGame, 150, true);
+  assert(loadCaughtSet(frlgKanto).has(150), 'Mewtwo should be caught in Kanto dex');
+  assert(loadCaughtSet(frlgNat).has(150), 'Mewtwo should be caught in National dex');
+
+  togglePokemonInGame(frlgGame, 150, false);
+  assert(!loadCaughtSet(frlgKanto).has(150), 'Mewtwo should be released in Kanto dex');
+  assert(!loadCaughtSet(frlgNat).has(150), 'Mewtwo should be released in National dex');
+
+  // ========================================================
+  // Test 6: Import / Export & Legacy Migrations
+  // ========================================================
+  console.log('[6/7] Testing Import/Export Validation & Migrations...');
+  storageMap.clear();
+
+  // Generate Single Dex Export JSON (4 parameters)
+  const singleDexExport = generateExportJSON(svGame, svDex, DEX_REGISTRY[svDex.dexKey], new Set([906, 1007]));
+  assert(singleDexExport.meta && singleDexExport.meta.dex_id === svDex.id, 'Single dex export must have matching dex_id');
+  assert(Array.isArray(singleDexExport.captured_pokemon) && singleDexExport.captured_pokemon.length === 2, 'Captured count must be 2');
+  assert(singleDexExport.captured_pokemon[0].name === 'Sprigatito', 'First captured pokemon name should be Sprigatito');
+
+  // Generate Global JSON
+  saveCaughtSet(svDex, new Set([906, 1007]));
+  const globalBackup = generateGlobalJSON(GAME_CONFIGS);
+  assert(globalBackup.meta.app.includes('MyPokeLog'), 'Global backup meta app should be MyPokeLog');
+  assert(globalBackup.games && globalBackup.games.gen9_paldea, 'Global backup must contain gen9_paldea');
+  assert(Array.isArray(globalBackup.games.gen9_paldea[svDex.id]), 'Global backup must contain dex array');
+  assert(globalBackup.games.gen9_paldea[svDex.id].includes(1007), 'Global backup must contain Miraidon/Koraidon');
+
+  // Test Atomic Import with Valid Data
+  storageMap.clear();
+  const importRes = importJSONData(globalBackup, GAME_CONFIGS, 'gen9_paldea');
+  assert(importRes.success === true, 'Import of valid global backup must succeed');
+  assert(importRes.mode === 'global', 'Import mode should be global');
+  const importedSV = loadCaughtSet(svDex);
+  assert(importedSV.has(1007) && importedSV.has(906), 'Imported data must persist in localStorage');
+
+  // Test Atomic Import with Invalid Data (Should NOT mutate storage)
+  const preSnapshot = storageMap.get(svDex.storageKey);
+  const corruptedImport = importJSONData({ unknown_format: 123 }, GAME_CONFIGS, 'gen9_paldea');
+  assert(corruptedImport.success === false, 'Corrupted data import must fail');
+  assert(storageMap.get(svDex.storageKey) === preSnapshot, 'Failed import must not mutate storage');
+
+  // Test Legacy Format Import (v2 games_data: { [gameKey]: { captured_ids: [...] } })
+  const legacyBackupData = {
+    games_data: {
+      gen1_leafgreen: {
+        captured_ids: [1, 2, 3, 25]
+      }
+    }
+  };
+  const legacyImportRes = importJSONData(legacyBackupData, GAME_CONFIGS, 'gen1_leafgreen');
+  assert(legacyImportRes.success === true, 'Legacy format import must succeed');
+  const frlgImported = loadCaughtSet(frlgKanto);
+  assert(frlgImported.has(25) && frlgImported.has(1), 'Legacy IDs must be imported into first dex');
+
+  // Test Legacy LocalStorage Migrations (pokedex_state migration)
+  storageMap.clear();
+  storageMap.set('pokedex_state', JSON.stringify({
+    captured: [25, 133],
+    current_game: 'gen1_leafgreen'
+  }));
+  runLegacyMigrations();
+  assert(loadSelectedGame() === 'gen1_leafgreen', 'Legacy migration must restore selected game');
+  assert(loadCaughtSet(frlgKanto).has(25) && loadCaughtSet(frlgKanto).has(133), 'Legacy migration must migrate captured IDs');
+
+  // ========================================================
+  // Test 7: i18n Dictionary Parity & Placeholders
+  // ========================================================
+  console.log('[7/7] Testing i18n Dictionaries & Placeholder Consistency...');
+  
+  function getNestedKeys(obj, prefix = '') {
+    let keys = [];
+    for (const k in obj) {
+      const fullKey = prefix ? (prefix + '.' + k) : k;
+      if (typeof obj[k] === 'object' && obj[k] !== null && !Array.isArray(obj[k])) {
+        keys = keys.concat(getNestedKeys(obj[k], fullKey));
+      } else {
+        keys.push(fullKey);
+      }
+    }
+    return keys;
+  }
+
+  function getPlaceholders(str) {
+    if (typeof str !== 'string') return [];
+    const matches = str.match(/\{[a-zA-Z0-9_]+\}/g);
+    return matches ? matches.sort() : [];
+  }
+
+  function getValueByPath(obj, path) {
+    return path.split('.').reduce((acc, part) => (acc ? acc[part] : undefined), obj);
+  }
+
+  const esKeys = getNestedKeys(es);
+  const enKeys = getNestedKeys(en);
+
+  const missingInEn = esKeys.filter(k => !enKeys.includes(k));
+  const missingInEs = enKeys.filter(k => !esKeys.includes(k));
+
+  assert(missingInEn.length === 0, 'Keys missing in English dictionary: ' + missingInEn.join(', '));
+  assert(missingInEs.length === 0, 'Keys missing in Spanish dictionary: ' + missingInEs.join(', '));
+
+  // Placeholder match
+  esKeys.forEach(k => {
+    const valEs = getValueByPath(es, k);
+    const valEn = getValueByPath(en, k);
+    if (typeof valEs === 'string' && typeof valEn === 'string') {
+      const phEs = getPlaceholders(valEs).join(',');
+      const phEn = getPlaceholders(valEn).join(',');
+      assert(phEs === phEn, 'Placeholder mismatch for key ' + k + ': ES(' + phEs + ') vs EN(' + phEn + ')');
+    }
+  });
+
+  console.log('');
+  console.log('=======================================================');
+  console.log('ALL ' + testsPassed + ' INTEGRITY AND ROBUSTNESS TESTS PASSED SUCCESSFULLY!');
+  console.log('=======================================================');
+}
+
+runAllTests().catch(err => {
+  console.error('\nTEST SUITE FAILED:', err);
+  process.exit(1);
+});

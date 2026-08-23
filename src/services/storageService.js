@@ -4,6 +4,7 @@
  */
 
 import { DEX_REGISTRY } from '../data/dexRegistry.js';
+import { getPokemonById } from '../data/pokemonData.js';
 
 function isStorageAvailable() {
   return typeof localStorage !== 'undefined';
@@ -68,7 +69,7 @@ const LEGACY_DEX_STORAGE_MAP = {
  * Run legacy migrations on first load.
  * Copies data from old keys to new keys without deleting old data.
  */
-function runLegacyMigrations() {
+export function runLegacyMigrations() {
   if (!isStorageAvailable()) return;
   Object.entries(LEGACY_DEX_STORAGE_MAP).forEach(([oldKey, newKey]) => {
     const oldData = localStorage.getItem(oldKey);
@@ -77,6 +78,29 @@ function runLegacyMigrations() {
       localStorage.setItem(newKey, oldData);
     }
   });
+
+  // Migrate legacy pokedex_state if exists
+  const legacyState = localStorage.getItem('pokedex_state');
+  if (legacyState) {
+    try {
+      const parsed = JSON.parse(legacyState);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.current_game && !localStorage.getItem('pokedex_selected_game')) {
+          const mappedGame = LEGACY_GAME_KEY_MAP[parsed.current_game] || parsed.current_game;
+          localStorage.setItem('pokedex_selected_game', mappedGame);
+        }
+        if (Array.isArray(parsed.captured) && parsed.captured.length > 0) {
+          const rawGame = parsed.current_game || 'gen1_rby';
+          const mappedKey = LEGACY_DEX_STORAGE_MAP[`pokedex_caught_${rawGame}`] || 'dex_gen1_rby_kanto';
+          if (!localStorage.getItem(mappedKey)) {
+            localStorage.setItem(mappedKey, JSON.stringify(parsed.captured));
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Could not parse legacy pokedex_state:', e);
+    }
+  }
 }
 
 // ============================================================
@@ -292,9 +316,9 @@ export function calculateGlobalProgress(GAME_CONFIGS) {
 // JSON Export / Import
 // ============================================================
 
-export function generateExportJSON(gameConfig, dexConfig, dexIds, caughtSet, POKEMON_DATA) {
+export function generateExportJSON(gameConfig, dexConfig, dexIds, caughtSet) {
   const activeList = dexIds.map((natId, idx) => {
-    const p = POKEMON_DATA ? POKEMON_DATA.find(item => item.id === natId) : null;
+    const p = getPokemonById(natId);
     return {
       displayId: String(idx + 1).padStart(3, '0'),
       nationalNum: natId,
@@ -397,73 +421,160 @@ export function downloadDatabaseFile(GAME_CONFIGS) {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * Validates and safely imports JSON progress without mutating localStorage on failure.
+ */
 export function importJSONData(data, GAME_CONFIGS, currentGameKey) {
-  if (!isStorageAvailable() || !data) return { success: false, message: 'Datos JSON no válidos' };
-
-  let totalImported = 0;
-
-  // Case 1: Global backup (v3.0 format: data.games[gameKey][dexId])
-  if (data.games && typeof data.games === 'object') {
-    Object.keys(data.games).forEach(gKey => {
-      const game = GAME_CONFIGS[gKey];
-      if (!game || !game.dexes) return;
-      const gData = data.games[gKey];
-
-      if (Array.isArray(gData)) {
-        // Old v2.x format: array of IDs → assign to first dex
-        const firstDex = game.dexes[0];
-        const existing = new Set(JSON.parse(localStorage.getItem(firstDex.storageKey) || '[]'));
-        gData.forEach(id => {
-          const numId = Number(id);
-          if (numId && !existing.has(numId)) { existing.add(numId); totalImported++; }
-        });
-        localStorage.setItem(firstDex.storageKey, JSON.stringify(Array.from(existing)));
-      } else if (typeof gData === 'object') {
-        // New v3.0 format: { dexId: [ids] }
-        Object.keys(gData).forEach(dexId => {
-          const dex = game.dexes.find(d => d.id === dexId);
-          if (!dex) return;
-          const existing = new Set(JSON.parse(localStorage.getItem(dex.storageKey) || '[]'));
-          const incoming = Array.isArray(gData[dexId]) ? gData[dexId] : [];
-          incoming.forEach(id => {
-            const numId = Number(id);
-            if (numId && !existing.has(numId)) { existing.add(numId); totalImported++; }
-          });
-          localStorage.setItem(dex.storageKey, JSON.stringify(Array.from(existing)));
-        });
-      }
-    });
-    return { success: true, count: totalImported, mode: 'global' };
+  if (!isStorageAvailable()) {
+    return { success: false, message: 'El almacenamiento local no está disponible en este entorno.' };
+  }
+  if (!data || typeof data !== 'object') {
+    return { success: false, message: 'Estructura JSON no válida o archivo corrupto.' };
   }
 
-  // Case 2: Single dex export (data.meta.dex_id or data.captured_pokemon)
-  let targetGame = GAME_CONFIGS[currentGameKey];
-  let targetDex = targetGame ? targetGame.dexes[0] : null;
+  function sanitizePokemonId(val) {
+    const num = typeof val === 'object' && val !== null ? Number(val.national_num || val.id) : Number(val);
+    if (Number.isInteger(num) && num >= 1 && num <= 1025) {
+      return num;
+    }
+    return null;
+  }
+
+  // Case 1: Global Backup Mode (supports canonical data.games and legacy data.games_data)
+  const rawGames = data.games || data.games_data;
+  if (rawGames && typeof rawGames === 'object' && !Array.isArray(rawGames)) {
+    const pendingWrites = new Map(); // storageKey -> Set<number>
+    let totalImportedCount = 0;
+    let validGamesCount = 0;
+
+    Object.keys(rawGames).forEach(rawGameKey => {
+      const gKey = LEGACY_GAME_KEY_MAP[rawGameKey] || rawGameKey;
+      const game = GAME_CONFIGS ? GAME_CONFIGS[gKey] : null;
+      if (!game || !game.dexes || game.dexes.length === 0) return;
+
+      validGamesCount++;
+      const gData = rawGames[rawGameKey];
+
+      if (Array.isArray(gData)) {
+        // v2.x format: array of IDs for first dex
+        const firstDex = game.dexes[0];
+        const validDexIds = new Set(DEX_REGISTRY[firstDex.dexKey] || []);
+        if (!pendingWrites.has(firstDex.storageKey)) {
+          pendingWrites.set(firstDex.storageKey, new Set(JSON.parse(localStorage.getItem(firstDex.storageKey) || '[]')));
+        }
+        const set = pendingWrites.get(firstDex.storageKey);
+        gData.forEach(item => {
+          const id = sanitizePokemonId(item);
+          if (id && (validDexIds.has(id) || firstDex.type === 'national' || !validDexIds.size)) {
+            if (!set.has(id)) {
+              set.add(id);
+              totalImportedCount++;
+            }
+          }
+        });
+      } else if (gData && typeof gData === 'object') {
+        // Check if legacy games_data item: { captured_ids: [...] }
+        if (Array.isArray(gData.captured_ids)) {
+          const firstDex = game.dexes[0];
+          const validDexIds = new Set(DEX_REGISTRY[firstDex.dexKey] || []);
+          if (!pendingWrites.has(firstDex.storageKey)) {
+            pendingWrites.set(firstDex.storageKey, new Set(JSON.parse(localStorage.getItem(firstDex.storageKey) || '[]')));
+          }
+          const set = pendingWrites.get(firstDex.storageKey);
+          gData.captured_ids.forEach(item => {
+            const id = sanitizePokemonId(item);
+            if (id && (validDexIds.has(id) || firstDex.type === 'national' || !validDexIds.size)) {
+              if (!set.has(id)) {
+                set.add(id);
+                totalImportedCount++;
+              }
+            }
+          });
+        } else {
+          // v3.0 canonical format: { dexId: [ids] }
+          Object.keys(gData).forEach(dexId => {
+            const dex = game.dexes.find(d => d.id === dexId);
+            if (!dex) return;
+            const validDexIds = new Set(DEX_REGISTRY[dex.dexKey] || []);
+            if (!pendingWrites.has(dex.storageKey)) {
+              pendingWrites.set(dex.storageKey, new Set(JSON.parse(localStorage.getItem(dex.storageKey) || '[]')));
+            }
+            const set = pendingWrites.get(dex.storageKey);
+            const incoming = Array.isArray(gData[dexId]) ? gData[dexId] : [];
+            incoming.forEach(item => {
+              const id = sanitizePokemonId(item);
+              if (id && (validDexIds.has(id) || dex.type === 'national' || !validDexIds.size)) {
+                if (!set.has(id)) {
+                  set.add(id);
+                  totalImportedCount++;
+                }
+              }
+            });
+          });
+        }
+      }
+    });
+
+    if (validGamesCount === 0) {
+      return { success: false, message: 'El archivo no contiene ninguna edición de juego reconocida.' };
+    }
+
+    // Atomic application
+    pendingWrites.forEach((set, storageKey) => {
+      localStorage.setItem(storageKey, JSON.stringify(Array.from(set)));
+    });
+
+    return { success: true, count: totalImportedCount, mode: 'global' };
+  }
+
+  // Case 2: Single dex export (data.meta.dex_id, data.captured_pokemon, or array)
+  let targetDex = null;
+  let targetGame = GAME_CONFIGS ? GAME_CONFIGS[currentGameKey] : null;
 
   if (data.meta && data.meta.dex_id) {
-    for (const [gKey, game] of Object.entries(GAME_CONFIGS)) {
+    for (const [gKey, game] of Object.entries(GAME_CONFIGS || {})) {
       if (!game.dexes) continue;
       const found = game.dexes.find(d => d.id === data.meta.dex_id);
-      if (found) { targetDex = found; break; }
+      if (found) {
+        targetDex = found;
+        targetGame = game;
+        break;
+      }
     }
+  }
+
+  if (!targetDex && targetGame && targetGame.dexes && targetGame.dexes.length > 0) {
+    targetDex = targetGame.dexes[0];
   }
 
   if (targetDex) {
-    const existing = new Set(JSON.parse(localStorage.getItem(targetDex.storageKey) || '[]'));
-    let incomingIds = [];
+    let incomingRaw = [];
     if (Array.isArray(data.captured_pokemon)) {
-      incomingIds = data.captured_pokemon.map(p => typeof p === 'object' ? (p.national_num || p.id) : p);
+      incomingRaw = data.captured_pokemon;
     } else if (Array.isArray(data.captured_ids)) {
-      incomingIds = data.captured_ids;
+      incomingRaw = data.captured_ids;
     } else if (Array.isArray(data.captured)) {
-      incomingIds = data.captured;
+      incomingRaw = data.captured;
     } else if (Array.isArray(data)) {
-      incomingIds = data;
+      incomingRaw = data;
+    } else {
+      return { success: false, message: 'No se encontraron listas de Pokémon capturados en el archivo.' };
     }
-    incomingIds.forEach(id => {
-      const numId = Number(id);
-      if (numId && !existing.has(numId)) { existing.add(numId); totalImported++; }
+
+    const validDexIds = new Set(DEX_REGISTRY[targetDex.dexKey] || []);
+    const existing = new Set(JSON.parse(localStorage.getItem(targetDex.storageKey) || '[]'));
+    let totalImported = 0;
+
+    incomingRaw.forEach(item => {
+      const id = sanitizePokemonId(item);
+      if (id && (validDexIds.has(id) || targetDex.type === 'national' || !validDexIds.size)) {
+        if (!existing.has(id)) {
+          existing.add(id);
+          totalImported++;
+        }
+      }
     });
+
     localStorage.setItem(targetDex.storageKey, JSON.stringify(Array.from(existing)));
     return { success: true, count: totalImported, mode: 'single', gameName: targetDex.name };
   }
@@ -473,26 +584,69 @@ export function importJSONData(data, GAME_CONFIGS, currentGameKey) {
 
 export async function loadLocalDatabase(GAME_CONFIGS) {
   if (typeof fetch === 'undefined' || !isStorageAvailable()) return false;
-  // Run legacy migrations first
   runLegacyMigrations();
   try {
     const res = await fetch('./pokedex_db.json');
     if (!res.ok) return false;
     const data = await res.json();
-    if (data && data.games) {
+    if (!data || typeof data !== 'object') return false;
+
+    const rawGames = data.games || data.games_data;
+    if (rawGames && typeof rawGames === 'object') {
       let importedCount = 0;
-      Object.keys(data.games).forEach(gKey => {
-        const game = GAME_CONFIGS[gKey];
-        if (!game || !game.dexes) return;
-        const gData = data.games[gKey];
-        const firstDex = game.dexes[0];
-        const incoming = Array.isArray(gData) ? gData : [];
-        const existing = new Set(JSON.parse(localStorage.getItem(firstDex.storageKey) || '[]'));
-        let added = false;
-        incoming.forEach(id => {
-          if (!existing.has(id)) { existing.add(id); added = true; importedCount++; }
-        });
-        if (added) localStorage.setItem(firstDex.storageKey, JSON.stringify(Array.from(existing)));
+      Object.keys(rawGames).forEach(rawGKey => {
+        const gKey = LEGACY_GAME_KEY_MAP[rawGKey] || rawGKey;
+        const game = GAME_CONFIGS ? GAME_CONFIGS[gKey] : null;
+        if (!game || !game.dexes || game.dexes.length === 0) return;
+
+        const gData = rawGames[rawGKey];
+
+        if (Array.isArray(gData)) {
+          const firstDex = game.dexes[0];
+          const existing = new Set(JSON.parse(localStorage.getItem(firstDex.storageKey) || '[]'));
+          let changed = false;
+          gData.forEach(val => {
+            const num = Number(val);
+            if (Number.isInteger(num) && num >= 1 && num <= 1025 && !existing.has(num)) {
+              existing.add(num);
+              importedCount++;
+              changed = true;
+            }
+          });
+          if (changed) localStorage.setItem(firstDex.storageKey, JSON.stringify(Array.from(existing)));
+        } else if (gData && typeof gData === 'object') {
+          if (Array.isArray(gData.captured_ids)) {
+            const firstDex = game.dexes[0];
+            const existing = new Set(JSON.parse(localStorage.getItem(firstDex.storageKey) || '[]'));
+            let changed = false;
+            gData.captured_ids.forEach(val => {
+              const num = Number(val);
+              if (Number.isInteger(num) && num >= 1 && num <= 1025 && !existing.has(num)) {
+                existing.add(num);
+                importedCount++;
+                changed = true;
+              }
+            });
+            if (changed) localStorage.setItem(firstDex.storageKey, JSON.stringify(Array.from(existing)));
+          } else {
+            Object.keys(gData).forEach(dexId => {
+              const dex = game.dexes.find(d => d.id === dexId);
+              if (!dex) return;
+              const incoming = Array.isArray(gData[dexId]) ? gData[dexId] : [];
+              const existing = new Set(JSON.parse(localStorage.getItem(dex.storageKey) || '[]'));
+              let changed = false;
+              incoming.forEach(val => {
+                const num = Number(val);
+                if (Number.isInteger(num) && num >= 1 && num <= 1025 && !existing.has(num)) {
+                  existing.add(num);
+                  importedCount++;
+                  changed = true;
+                }
+              });
+              if (changed) localStorage.setItem(dex.storageKey, JSON.stringify(Array.from(existing)));
+            });
+          }
+        }
       });
       return importedCount;
     }
@@ -505,3 +659,4 @@ export async function loadLocalDatabase(GAME_CONFIGS) {
 // Kept for backward compatibility with share service
 export function loadDexMode() { return 'regional'; }
 export function saveDexMode() {}
+

@@ -1,14 +1,23 @@
-import { loadTheme, saveTheme } from '../services/storageService.js';
+import { loadTheme, saveTheme, loadSelectedMode, saveSelectedMode } from '../services/storageService.js';
 
 let currentTheme = loadTheme();
-let globalShinyMode = false;
+let currentCollectionMode = loadSelectedMode();
+
+export function getCollectionMode() {
+  return currentCollectionMode;
+}
+
+export function setCollectionMode(mode) {
+  currentCollectionMode = mode === 'shiny' ? 'shiny' : 'normal';
+  saveSelectedMode(currentCollectionMode);
+}
 
 export function isGlobalShiny() {
-  return globalShinyMode;
+  return currentCollectionMode === 'shiny';
 }
 
 export function setGlobalShiny(val) {
-  globalShinyMode = val;
+  setCollectionMode(val ? 'shiny' : 'normal');
 }
 
 export function initTheme(themeToggleBtn) {
@@ -35,10 +44,12 @@ export function toggleTheme(themeToggleBtn) {
 }
 
 export function toggleGlobalShiny(globalShinyBtn, onToggleCallback) {
-  globalShinyMode = !globalShinyMode;
+  const newMode = currentCollectionMode === 'shiny' ? 'normal' : 'shiny';
+  setCollectionMode(newMode);
   if (globalShinyBtn) {
-    globalShinyBtn.classList.toggle('active', globalShinyMode);
-    globalShinyBtn.style.backgroundColor = globalShinyMode ? 'var(--accent-hover)' : '';
+    globalShinyBtn.classList.toggle('active', newMode === 'shiny');
+    globalShinyBtn.style.backgroundColor = newMode === 'shiny' ? 'var(--accent-hover)' : '';
   }
   if (onToggleCallback) onToggleCallback();
 }
+

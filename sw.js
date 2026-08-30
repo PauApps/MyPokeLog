@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mypokelog-v3.5';
+const CACHE_NAME = 'mypokelog-v3.6';
 
 // App Shell assets to precache for 100% offline support
 const PRECACHE_ASSETS = [
@@ -24,6 +24,7 @@ const PRECACHE_ASSETS = [
   './src/services/pokemonFormService.js',
   './src/services/spriteService.js',
   './src/services/pokeapiService.js',
+  './src/services/analyticsService.js',
   './src/services/storageService.js',
   './src/services/shareService.js',
   './src/i18n/i18nService.js',

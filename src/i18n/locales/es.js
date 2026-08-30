@@ -74,12 +74,25 @@ export default {
     statusFilter: "Todos",
     caughtOnly: "✓ Capturados",
     missingOnly: "⌛ Pendientes",
+    pendingOnly: "⌛ Pendientes",
     allGens: "Todas las Gen",
     allTypes: "Todos los Tipos",
     completeBadge: "[COMPLETA]",
     noResults: "No se encontraron Pokémon con los filtros seleccionados.",
     specialTag: "ESPECIAL",
-    legendsTag: "Leyendas"
+    legendsTag: "Leyendas",
+    markAllCaught: "✓ Marcar todo capturado",
+    markAllPending: "⌛ Desmarcar todo",
+    resetGame: "🗑️ Restablecer juego",
+    exportDex: "💾 Exportar esta Pokédex",
+    backupAll: "📦 Copia de seguridad global (DB)"
+  },
+  collectionMode: {
+    normal: "Pokédex Normal",
+    shiny: "Pokédex Shiny",
+    label: "Modo Colección",
+    toggleNormal: "Pokédex Normal",
+    toggleShiny: "Pokédex Shiny"
   },
   dexModes: {
     regional: "Pokédex Regional",

@@ -120,6 +120,31 @@ export function saveSelectedGame(gameKey) {
 }
 
 // ============================================================
+// Collection Mode persistence ('normal' | 'shiny')
+// ============================================================
+
+export function loadSelectedMode() {
+  if (!isStorageAvailable()) return 'normal';
+  const saved = localStorage.getItem('pokedex_selected_mode');
+  return saved === 'shiny' ? 'shiny' : 'normal';
+}
+
+export function saveSelectedMode(mode) {
+  if (!isStorageAvailable()) return;
+  const validMode = mode === 'shiny' ? 'shiny' : 'normal';
+  localStorage.setItem('pokedex_selected_mode', validMode);
+}
+
+// ============================================================
+// Storage Key Helper (Normal vs Shiny)
+// ============================================================
+
+export function getStorageKey(dexConfig, mode = 'normal') {
+  if (!dexConfig || !dexConfig.storageKey) return null;
+  return mode === 'shiny' ? `${dexConfig.storageKey}_shiny` : dexConfig.storageKey;
+}
+
+// ============================================================
 // Dex selection persistence (per game)
 // ============================================================
 
@@ -146,12 +171,13 @@ export function saveTheme(theme) {
 }
 
 // ============================================================
-// Caught Set — per dex (dexConfig = one entry from game.dexes[])
+// Caught Set — per dex and per mode ('normal' | 'shiny')
 // ============================================================
 
-export function loadCaughtSet(dexConfig) {
-  if (!dexConfig || !dexConfig.storageKey || !isStorageAvailable()) return new Set();
-  const raw = localStorage.getItem(dexConfig.storageKey);
+export function loadCaughtSet(dexConfig, mode = 'normal') {
+  const key = getStorageKey(dexConfig, mode);
+  if (!key || !isStorageAvailable()) return new Set();
+  const raw = localStorage.getItem(key);
   try {
     return new Set(JSON.parse(raw || '[]'));
   } catch (e) {
@@ -160,28 +186,28 @@ export function loadCaughtSet(dexConfig) {
   }
 }
 
-export function saveCaughtSet(dexConfig, caughtSet) {
-  if (!dexConfig || !dexConfig.storageKey || !isStorageAvailable()) return;
-  localStorage.setItem(dexConfig.storageKey, JSON.stringify(Array.from(caughtSet)));
+export function saveCaughtSet(dexConfig, caughtSet, mode = 'normal') {
+  const key = getStorageKey(dexConfig, mode);
+  if (!key || !isStorageAvailable()) return;
+  localStorage.setItem(key, JSON.stringify(Array.from(caughtSet)));
 }
 
 /**
- * Synchronizes caught Pokémon across all Pokédexes belonging to the same game.
- * If a Pokémon is caught in one dex, it is also caught in all other dexes of that game that include it.
+ * Synchronizes caught Pokémon across all Pokédexes belonging to the same game within the given mode.
  */
-export function syncGameDexes(gameConfig) {
+export function syncGameDexes(gameConfig, mode = 'normal') {
   if (!gameConfig || !gameConfig.dexes || gameConfig.dexes.length <= 1 || !isStorageAvailable()) return;
 
   const allCaught = new Set();
   gameConfig.dexes.forEach(dex => {
-    const set = loadCaughtSet(dex);
+    const set = loadCaughtSet(dex, mode);
     set.forEach(id => allCaught.add(id));
   });
 
   gameConfig.dexes.forEach(dex => {
     const validIdsArr = DEX_REGISTRY[dex.dexKey] || [];
     const validIdsSet = new Set(validIdsArr);
-    const currentSet = loadCaughtSet(dex);
+    const currentSet = loadCaughtSet(dex, mode);
     let changed = false;
 
     allCaught.forEach(id => {
@@ -192,27 +218,27 @@ export function syncGameDexes(gameConfig) {
     });
 
     if (changed) {
-      saveCaughtSet(dex, currentSet);
+      saveCaughtSet(dex, currentSet, mode);
     }
   });
 }
 
 /**
- * Toggles a Pokémon's caught state across ALL Pokédexes of a game that include that Pokémon.
+ * Toggles a Pokémon's caught state across ALL Pokédexes of a game that include that Pokémon in the active mode.
  */
-export function togglePokemonInGame(gameConfig, nationalId, shouldBeCaught) {
+export function togglePokemonInGame(gameConfig, nationalId, shouldBeCaught, mode = 'normal') {
   if (!gameConfig || !gameConfig.dexes || !isStorageAvailable()) return;
 
   gameConfig.dexes.forEach(dex => {
     const validIdsArr = DEX_REGISTRY[dex.dexKey] || [];
     if (validIdsArr.includes(nationalId)) {
-      const set = loadCaughtSet(dex);
+      const set = loadCaughtSet(dex, mode);
       if (shouldBeCaught) {
         set.add(nationalId);
       } else {
         set.delete(nationalId);
       }
-      saveCaughtSet(dex, set);
+      saveCaughtSet(dex, set, mode);
     }
   });
 }
@@ -222,14 +248,14 @@ export function togglePokemonInGame(gameConfig, nationalId, shouldBeCaught) {
 // Game completion check
 // ============================================================
 
-export function isGameComplete(gameConfig, allDexIds) {
+export function isGameComplete(gameConfig, allDexIds, mode = 'normal') {
   if (!gameConfig || !gameConfig.dexes || !isStorageAvailable()) return false;
-  // A game is "complete" if every Pokémon in the first (regional) dex is caught
   const firstDex = gameConfig.dexes[0];
   if (!firstDex) return false;
   const dexIds = allDexIds || DEX_REGISTRY[firstDex.dexKey] || [];
   if (dexIds.length === 0) return false;
-  const raw = localStorage.getItem(firstDex.storageKey) || '[]';
+  const key = getStorageKey(firstDex, mode);
+  const raw = localStorage.getItem(key) || '[]';
   try {
     const caughtSet = new Set(JSON.parse(raw));
     return dexIds.every(id => caughtSet.has(id));
@@ -239,9 +265,9 @@ export function isGameComplete(gameConfig, allDexIds) {
 }
 
 /**
- * Calculates global stats across all games & dexes in MyPokeLog.
+ * Calculates global stats across all games & dexes in MyPokeLog for a given mode.
  */
-export function calculateGlobalProgress(GAME_CONFIGS) {
+export function calculateGlobalProgress(GAME_CONFIGS, mode = 'normal') {
   if (!isStorageAvailable() || !GAME_CONFIGS) {
     return {
       uniqueCaughtCount: 0,
@@ -267,7 +293,7 @@ export function calculateGlobalProgress(GAME_CONFIGS) {
     // First dex (regional) for main progress
     const mainDex = game.dexes[0];
     const mainDexIds = DEX_REGISTRY[mainDex.dexKey] || [];
-    const mainDexSet = loadCaughtSet(mainDex);
+    const mainDexSet = loadCaughtSet(mainDex, mode);
     const mainCaughtCount = mainDexSet.size;
     const mainTotalCount = mainDexIds.length;
     const mainPct = mainTotalCount > 0 ? Math.round((mainCaughtCount / mainTotalCount) * 100) : 0;
@@ -279,7 +305,7 @@ export function calculateGlobalProgress(GAME_CONFIGS) {
 
     // Accumulate unique species & total catches across ALL dexes of this game
     game.dexes.forEach(dex => {
-      const set = loadCaughtSet(dex);
+      const set = loadCaughtSet(dex, mode);
       totalCatchesAllDexes += set.size;
       set.forEach(id => uniqueCaughtSet.add(id));
     });
@@ -316,7 +342,7 @@ export function calculateGlobalProgress(GAME_CONFIGS) {
 // JSON Export / Import
 // ============================================================
 
-export function generateExportJSON(gameConfig, dexConfig, dexIds, caughtSet) {
+export function generateExportJSON(gameConfig, dexConfig, dexIds, caughtSet, mode = 'normal') {
   const activeList = dexIds.map((natId, idx) => {
     const p = getPokemonById(natId);
     return {
@@ -353,6 +379,7 @@ export function generateExportJSON(gameConfig, dexConfig, dexIds, caughtSet) {
       game_key: gameConfig ? gameConfig.name : 'unknown',
       dex_id: dexConfig ? dexConfig.id : 'unknown',
       dex_name: dexConfig ? dexConfig.name : 'unknown',
+      mode: mode || 'normal',
       timestamp: new Date().toISOString(),
       summary: {
         total_pokedex: total,
@@ -373,7 +400,8 @@ export function downloadExportJSONFile(jsonObj, dexId) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `mypokelog_${dexId || 'export'}_export.json`;
+  const modeStr = (jsonObj && jsonObj.meta && jsonObj.meta.mode === 'shiny') ? '_shiny' : '';
+  a.download = `mypokelog_${dexId || 'export'}${modeStr}_export.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -389,15 +417,17 @@ export function generateGlobalJSON(GAME_CONFIGS) {
     if (!game || !game.dexes) return;
     gamesData[gKey] = {};
     game.dexes.forEach(dex => {
-      const cList = JSON.parse(localStorage.getItem(dex.storageKey) || '[]');
-      gamesData[gKey][dex.id] = cList;
-      totalCapturedAll += cList.length;
+      const normalList = JSON.parse(localStorage.getItem(dex.storageKey) || '[]');
+      const shinyList = JSON.parse(localStorage.getItem(`${dex.storageKey}_shiny`) || '[]');
+      gamesData[gKey][dex.id] = normalList;
+      gamesData[gKey][`${dex.id}_shiny`] = shinyList;
+      totalCapturedAll += normalList.length + shinyList.length;
     });
   });
   return {
     meta: {
       app: "MyPokeLog Global Database Backup",
-      version: "3.0",
+      version: "3.2.0",
       timestamp: new Date().toISOString(),
       url: "https://mypokelog.app",
       total_games_tracked: Object.keys(GAME_CONFIGS).length,
@@ -423,8 +453,9 @@ export function downloadDatabaseFile(GAME_CONFIGS) {
 
 /**
  * Validates and safely imports JSON progress without mutating localStorage on failure.
+ * Supports dual Normal/Shiny keys in global backup and single-dex mode exports.
  */
-export function importJSONData(data, GAME_CONFIGS, currentGameKey) {
+export function importJSONData(data, GAME_CONFIGS, currentGameKey, currentMode = 'normal') {
   if (!isStorageAvailable()) {
     return { success: false, message: 'El almacenamiento local no está disponible en este entorno.' };
   }
@@ -491,16 +522,19 @@ export function importJSONData(data, GAME_CONFIGS, currentGameKey) {
             }
           });
         } else {
-          // v3.0 canonical format: { dexId: [ids] }
-          Object.keys(gData).forEach(dexId => {
+          // v3.0 / v3.2 format: { dexId: [ids], dexId_shiny: [ids] }
+          Object.keys(gData).forEach(rawDexId => {
+            const isShinyKey = rawDexId.endsWith('_shiny');
+            const dexId = isShinyKey ? rawDexId.slice(0, -6) : rawDexId;
             const dex = game.dexes.find(d => d.id === dexId);
             if (!dex) return;
+            const sKey = isShinyKey ? `${dex.storageKey}_shiny` : dex.storageKey;
             const validDexIds = new Set(DEX_REGISTRY[dex.dexKey] || []);
-            if (!pendingWrites.has(dex.storageKey)) {
-              pendingWrites.set(dex.storageKey, new Set(JSON.parse(localStorage.getItem(dex.storageKey) || '[]')));
+            if (!pendingWrites.has(sKey)) {
+              pendingWrites.set(sKey, new Set(JSON.parse(localStorage.getItem(sKey) || '[]')));
             }
-            const set = pendingWrites.get(dex.storageKey);
-            const incoming = Array.isArray(gData[dexId]) ? gData[dexId] : [];
+            const set = pendingWrites.get(sKey);
+            const incoming = Array.isArray(gData[rawDexId]) ? gData[rawDexId] : [];
             incoming.forEach(item => {
               const id = sanitizePokemonId(item);
               if (id && (validDexIds.has(id) || dex.type === 'national' || !validDexIds.size)) {
@@ -548,6 +582,9 @@ export function importJSONData(data, GAME_CONFIGS, currentGameKey) {
   }
 
   if (targetDex) {
+    const importMode = (data.meta && data.meta.mode === 'shiny') ? 'shiny' : (currentMode || 'normal');
+    const targetKey = getStorageKey(targetDex, importMode);
+
     let incomingRaw = [];
     if (Array.isArray(data.captured_pokemon)) {
       incomingRaw = data.captured_pokemon;
@@ -562,7 +599,7 @@ export function importJSONData(data, GAME_CONFIGS, currentGameKey) {
     }
 
     const validDexIds = new Set(DEX_REGISTRY[targetDex.dexKey] || []);
-    const existing = new Set(JSON.parse(localStorage.getItem(targetDex.storageKey) || '[]'));
+    const existing = new Set(JSON.parse(localStorage.getItem(targetKey) || '[]'));
     let totalImported = 0;
 
     incomingRaw.forEach(item => {
@@ -575,7 +612,7 @@ export function importJSONData(data, GAME_CONFIGS, currentGameKey) {
       }
     });
 
-    localStorage.setItem(targetDex.storageKey, JSON.stringify(Array.from(existing)));
+    localStorage.setItem(targetKey, JSON.stringify(Array.from(existing)));
     return { success: true, count: totalImported, mode: 'single', gameName: targetDex.name };
   }
 

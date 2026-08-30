@@ -39,11 +39,12 @@ async function runAllTests() {
   const {
     saveSelectedGame, loadSelectedGame,
     saveSelectedDex, loadSelectedDex,
+    loadSelectedMode, saveSelectedMode, getStorageKey,
     saveCaughtSet, loadCaughtSet,
     syncGameDexes, togglePokemonInGame,
     generateExportJSON, generateGlobalJSON,
     importJSONData, runLegacyMigrations,
-    calculateAllGamesProgress
+    calculateGlobalProgress
   } = await import('../src/services/storageService.js');
   const es = (await import('../src/i18n/locales/es.js')).default;
   const en = (await import('../src/i18n/locales/en.js')).default;
@@ -172,7 +173,9 @@ async function runAllTests() {
   });
 
   // Legacy format support: gameKey:regional:b64
-  const legacyRegional = `${testGameKey}:regional:${encoded.split(':')[2]}`;
+  const encodedParts = encoded.split(':');
+  const b64Payload = encodedParts[encodedParts.length - 1];
+  const legacyRegional = `${testGameKey}:regional:${b64Payload}`;
   const decodedLegacyReg = decodeShareState(legacyRegional, GAME_CONFIGS);
   assert(decodedLegacyReg !== null, 'Legacy regional decoding must succeed');
   assert(decodedLegacyReg.isLegacy === true, 'Legacy flag must be true');
@@ -184,7 +187,9 @@ async function runAllTests() {
   const natList = DEX_REGISTRY[natDex.dexKey].map(id => ({ nationalNum: id }));
   const natCaught = new Set([1, 152, 252]);
   const natEncoded = encodeShareState(testGameKey, natDex.id, natList, natCaught);
-  const legacyNational = `${testGameKey}:national:${natEncoded.split(':')[2]}`;
+  const natEncodedParts = natEncoded.split(':');
+  const natB64Payload = natEncodedParts[natEncodedParts.length - 1];
+  const legacyNational = `${testGameKey}:national:${natB64Payload}`;
   const decodedLegacyNat = decodeShareState(legacyNational, GAME_CONFIGS);
   assert(decodedLegacyNat !== null, 'Legacy national decoding must succeed');
   assert(decodedLegacyNat.dexId === natDex.id, 'Legacy national must map to national dex');
@@ -309,7 +314,7 @@ async function runAllTests() {
   // ========================================================
   // Test 7: i18n Dictionary Parity & Placeholders
   // ========================================================
-  console.log('[7/7] Testing i18n Dictionaries & Placeholder Consistency...');
+  console.log('[7/8] Testing i18n Dictionaries & Placeholder Consistency...');
   
   function getNestedKeys(obj, prefix = '') {
     let keys = [];
@@ -354,6 +359,105 @@ async function runAllTests() {
     }
   });
 
+  // ========================================================
+  // Test 8: Independent Shiny Progress System
+  // ========================================================
+  console.log('[8/8] Testing Independent Shiny Progress System...');
+  storageMap.clear();
+
+  // Mode Persistence
+  assert(loadSelectedMode() === 'normal', 'Default collection mode must be normal');
+  saveSelectedMode('shiny');
+  assert(loadSelectedMode() === 'shiny', 'saveSelectedMode(shiny) must persist shiny mode');
+  saveSelectedMode('normal');
+  assert(loadSelectedMode() === 'normal', 'saveSelectedMode(normal) must persist normal mode');
+
+  // Storage Key Helper
+  const sampleDex = GAME_CONFIGS['gen9_paldea'].dexes[0];
+  assert(getStorageKey(sampleDex, 'normal') === sampleDex.storageKey, 'Normal storage key must equal dexConfig.storageKey');
+  assert(getStorageKey(sampleDex, 'shiny') === `${sampleDex.storageKey}_shiny`, 'Shiny storage key must have _shiny suffix');
+
+  // Storage Isolation: Normal caught != Shiny caught
+  storageMap.clear();
+  const normalSet = new Set([1, 4, 7, 25]);
+  const shinySet = new Set([25, 150]);
+
+  saveCaughtSet(sampleDex, normalSet, 'normal');
+  saveCaughtSet(sampleDex, shinySet, 'shiny');
+
+  const loadedNormal = loadCaughtSet(sampleDex, 'normal');
+  const loadedShiny = loadCaughtSet(sampleDex, 'shiny');
+
+  assert(loadedNormal.size === 4, 'Normal caught set size must be 4');
+  assert(loadedShiny.size === 2, 'Shiny caught set size must be 2');
+
+  assert(loadedNormal.has(1) && loadedNormal.has(4) && loadedNormal.has(7) && loadedNormal.has(25), 'Normal set must contain 1, 4, 7, 25');
+  assert(!loadedNormal.has(150), 'Normal set must NOT contain 150 (Mewtwo)');
+
+  assert(loadedShiny.has(25) && loadedShiny.has(150), 'Shiny set must contain 25 and 150');
+  assert(!loadedShiny.has(1) && !loadedShiny.has(4), 'Shiny set must NOT contain Bulbasaur or Charmander');
+
+  // Toggle in game in Shiny Mode
+  togglePokemonInGame(GAME_CONFIGS['gen9_paldea'], 906, true, 'shiny');
+  const updatedShiny = loadCaughtSet(sampleDex, 'shiny');
+  const updatedNormal = loadCaughtSet(sampleDex, 'normal');
+
+  assert(updatedShiny.has(906), 'Sprigatito (906) must be caught in Shiny mode');
+  assert(!updatedNormal.has(906), 'Sprigatito (906) must NOT be caught in Normal mode');
+
+  // Multi-Dex Sync per Mode (FRLG Kanto <-> National in Shiny mode)
+  const frlgGameTest8 = GAME_CONFIGS['gen1_leafgreen'];
+  const frlgKantoTest8 = frlgGameTest8.dexes[0];
+  const frlgNatTest8 = frlgGameTest8.dexes[1];
+
+  saveCaughtSet(frlgNatTest8, new Set([25, 150]), 'shiny');
+  syncGameDexes(frlgGameTest8, 'shiny');
+
+  const syncedKantoShiny = loadCaughtSet(frlgKantoTest8, 'shiny');
+  assert(syncedKantoShiny.has(25) && syncedKantoShiny.has(150), 'Pikachu (25) and Mewtwo (150) must sync across dexes in Shiny mode');
+  assert(!loadCaughtSet(frlgKantoTest8, 'normal').has(25), 'Shiny multi-dex sync must not mutate Normal mode progress');
+
+  // Mode-Aware Share Encoding & Decoding
+  const fullActiveList = DEX_REGISTRY[sampleDex.dexKey].map(id => ({ nationalNum: id }));
+  const shareNormal = encodeShareState('gen9_paldea', sampleDex.id, fullActiveList, new Set([25]), 'normal');
+  const shareShiny = encodeShareState('gen9_paldea', sampleDex.id, fullActiveList, new Set([25]), 'shiny');
+
+  assert(shareNormal.includes(':normal:'), 'Share normal code must contain :normal:');
+  assert(shareShiny.includes(':shiny:'), 'Share shiny code must contain :shiny:');
+
+  const decodedNormal = decodeShareState(shareNormal, GAME_CONFIGS);
+  const decodedShiny = decodeShareState(shareShiny, GAME_CONFIGS);
+
+  assert(decodedNormal.mode === 'normal', 'Decoded normal share state mode must be normal');
+  assert(decodedShiny.mode === 'shiny', 'Decoded shiny share state mode must be shiny');
+  assert(decodedNormal.caughtSet.has(25) && decodedShiny.caughtSet.has(25), 'Both decoded share states must contain Pikachu');
+
+  // Dual-Mode Global JSON Backup & Import
+  storageMap.clear();
+  saveCaughtSet(sampleDex, new Set([25, 909]), 'normal');
+  saveCaughtSet(sampleDex, new Set([25, 906]), 'shiny');
+
+  const dualBackup = generateGlobalJSON(GAME_CONFIGS);
+  assert(dualBackup.games.gen9_paldea[sampleDex.id].includes(25), 'Global backup must contain normal dex array');
+  assert(dualBackup.games.gen9_paldea[`${sampleDex.id}_shiny`].includes(906), 'Global backup must contain shiny dex array');
+
+  storageMap.clear();
+  const dualImportRes = importJSONData(dualBackup, GAME_CONFIGS, 'gen9_paldea');
+  assert(dualImportRes.success === true, 'Atomic import of dual-mode backup must succeed');
+
+  const reloadedNormalImport = loadCaughtSet(sampleDex, 'normal');
+  const reloadedShinyImport = loadCaughtSet(sampleDex, 'shiny');
+
+  assert(reloadedNormalImport.has(25) && reloadedNormalImport.has(909), 'Imported Normal progress must be restored');
+  assert(reloadedShinyImport.has(25) && reloadedShinyImport.has(906), 'Imported Shiny progress must be restored');
+
+  // Global progress mode isolation
+  const globalNormalProg = calculateGlobalProgress(GAME_CONFIGS, 'normal');
+  const globalShinyProg = calculateGlobalProgress(GAME_CONFIGS, 'shiny');
+
+  assert(globalNormalProg.totalCatchesAllDexes > 0, 'Normal global catches count must be > 0');
+  assert(globalShinyProg.totalCatchesAllDexes > 0, 'Shiny global catches count must be > 0');
+
   console.log('');
   console.log('=======================================================');
   console.log('ALL ' + testsPassed + ' INTEGRITY AND ROBUSTNESS TESTS PASSED SUCCESSFULLY!');
@@ -364,3 +468,4 @@ runAllTests().catch(err => {
   console.error('\nTEST SUITE FAILED:', err);
   process.exit(1);
 });
+

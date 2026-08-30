@@ -9,7 +9,7 @@ import {
   generateExportJSON, downloadExportJSONFile,
   generateGlobalJSON, downloadDatabaseFile, importJSONData, loadLocalDatabase
 } from './services/storageService.js';
-import { isGlobalShiny, setGlobalShiny } from './ui/themeUI.js';
+import { isGlobalShiny, setGlobalShiny, getCollectionMode, setCollectionMode } from './ui/themeUI.js';
 import { updateStats } from './ui/statsUI.js';
 import { renderGrid, belongsToGen } from './ui/gridUI.js';
 import { openModal, navigateModal, closeModal, toggleModalShiny } from './ui/modalUI.js';
@@ -20,6 +20,7 @@ import { generateShareUrl, shareProgress, decodeShareState } from './services/sh
 import { initI18n, getLanguage, setLanguage, t, translateDOM } from './i18n/i18nService.js';
 import { findGenEraForGame } from './ui/filterUI.js';
 import { getFlagSvg, getIcon } from './ui/icons.js';
+import { trackCollectionModeChange, trackCatchToggle } from './services/analyticsService.js';
 
 // ==========================================
 // Application State
@@ -48,7 +49,8 @@ function resolveDexConfig(gameKey, dexId) {
 currentDexConfig = resolveDexConfig(currentGameKey, currentDexId);
 if (currentDexConfig) currentDexId = currentDexConfig.id;
 
-let caughtSet = loadCaughtSet(currentDexConfig);
+let collectionMode = getCollectionMode(); // 'normal' | 'shiny'
+let caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
 
 let filters = {
   query: '',
@@ -256,6 +258,8 @@ function refreshUI() {
       containerEl: viewProgress,
       activeList,
       caughtSet,
+      currentDexConfig,
+      collectionMode,
       allGameConfigs: GAME_CONFIGS,
       onSelectGame: handleSelectGame
     });
@@ -349,6 +353,39 @@ function handleSelectLanguage(langCode) {
 // ==========================================
 // User Interactions & Actions
 // ==========================================
+// ==========================================
+// User Interactions & Actions
+// ==========================================
+function updateCollectionModePillsUI() {
+  const btnNormal = document.getElementById('btn-mode-normal');
+  const btnShiny = document.getElementById('btn-mode-shiny');
+  const isShiny = collectionMode === 'shiny';
+
+  if (btnNormal) {
+    btnNormal.classList.toggle('active', !isShiny);
+    btnNormal.setAttribute('aria-selected', String(!isShiny));
+  }
+  if (btnShiny) {
+    btnShiny.classList.toggle('active', isShiny);
+    btnShiny.setAttribute('aria-selected', String(isShiny));
+  }
+}
+
+function handleSelectCollectionMode(mode) {
+  const validMode = mode === 'shiny' ? 'shiny' : 'normal';
+  setCollectionMode(validMode);
+  collectionMode = validMode;
+  updateCollectionModePillsUI();
+
+  syncGameDexes(GAME_CONFIGS[currentGameKey], collectionMode);
+  caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
+
+  refreshUI();
+  const labelText = validMode === 'shiny' ? 'Shiny' : 'Normal';
+  showToast(t('toasts.modeChanged', { mode: labelText }));
+  trackCollectionModeChange(validMode, currentGameKey);
+}
+
 function handleToggleCaught(id, shouldBeCaught) {
   const p = getPokemonById(id);
   const name = p ? p.name : `#${id}`;
@@ -359,9 +396,10 @@ function handleToggleCaught(id, shouldBeCaught) {
     showToast(t('toasts.pending', { name }));
   }
 
-  togglePokemonInGame(GAME_CONFIGS[currentGameKey], id, shouldBeCaught);
-  caughtSet = loadCaughtSet(currentDexConfig);
+  togglePokemonInGame(GAME_CONFIGS[currentGameKey], id, shouldBeCaught, collectionMode);
+  caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
   refreshUI();
+  trackCatchToggle(shouldBeCaught ? 'catch' : 'release', collectionMode, id, currentGameKey);
 }
 
 function handleOpenModal(id) {
@@ -423,15 +461,15 @@ function handleSelectGame(gameKey) {
   saveSelectedGame(currentGameKey);
   currentEraKey = findGenEraForGame(currentGameKey);
 
-  // Sync dexes for this game so shared pokémon are caught across regional & national
-  syncGameDexes(GAME_CONFIGS[currentGameKey]);
+  // Sync dexes for this game in the active mode
+  syncGameDexes(GAME_CONFIGS[currentGameKey], collectionMode);
 
   // Load last selected dex for this game, or default to first
   const savedDexId = loadSelectedDex(currentGameKey);
   currentDexConfig = resolveDexConfig(currentGameKey, savedDexId);
   currentDexId = currentDexConfig ? currentDexConfig.id : null;
 
-  caughtSet = loadCaughtSet(currentDexConfig);
+  caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
 
   showToast(t('toasts.gameChanged', { game: GAME_CONFIGS[currentGameKey].name }));
   refreshUI();
@@ -444,14 +482,14 @@ function handleSelectDex(dexId) {
   if (!newDexConfig) return;
 
   // Sync dexes before switching
-  syncGameDexes(game);
+  syncGameDexes(game, collectionMode);
 
   currentDexId = dexId;
   currentDexConfig = newDexConfig;
   saveSelectedDex(currentGameKey, currentDexId);
 
-  // Load caught set for the new dex
-  caughtSet = loadCaughtSet(currentDexConfig);
+  // Load caught set for the new dex in active mode
+  caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
 
   const dexName = currentDexConfig.name;
   showToast(`📖 ${dexName}`);
@@ -539,7 +577,7 @@ function handleBulkToggle() {
     showToast(`✓ ${visibleList.length} Pokémon marcados como capturados.`);
   }
 
-  caughtSet = loadCaughtSet(currentDexConfig);
+  caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
   refreshUI();
 }
 
@@ -652,9 +690,10 @@ function handleImportData() {
 function processJSONImport(jsonStr) {
   try {
     const parsed = JSON.parse(jsonStr);
-    const res = importJSONData(parsed, GAME_CONFIGS, currentGameKey);
+    const res = importJSONData(parsed, GAME_CONFIGS, currentGameKey, collectionMode);
     if (res.success) {
-      caughtSet = loadCaughtSet(currentDexConfig);
+      syncGameDexes(GAME_CONFIGS[currentGameKey], collectionMode);
+      caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
       if (importModalOverlay) importModalOverlay.classList.remove('active');
       const modeText = res.mode === 'global' ? 'Backup Global' : `Edición (${res.gameName || 'Activa'})`;
       showToast(t('toasts.importSuccess', { mode: modeText, count: res.count }));
@@ -802,6 +841,17 @@ function setupEventListeners() {
       searchInput.focus();
     });
   }
+
+  // Collection Mode Switcher Buttons (Normal / Shiny)
+  const btnNormal = document.getElementById('btn-mode-normal');
+  const btnShiny = document.getElementById('btn-mode-shiny');
+  if (btnNormal) {
+    btnNormal.addEventListener('click', () => handleSelectCollectionMode('normal'));
+  }
+  if (btnShiny) {
+    btnShiny.addEventListener('click', () => handleSelectCollectionMode('shiny'));
+  }
+  updateCollectionModePillsUI();
 
   // Quick filter status pills
   if (pillFilterAll) {
@@ -1098,11 +1148,17 @@ function checkSharedUrl() {
 
     if (importSharedBtn) {
       importSharedBtn.addEventListener('click', () => {
+        const targetMode = decoded.mode || 'normal';
         saveSelectedGame(currentGameKey);
         if (currentDexConfig) {
           saveSelectedDex(currentGameKey, currentDexConfig.id);
-          saveCaughtSet(currentDexConfig, caughtSet);
+          saveCaughtSet(currentDexConfig, caughtSet, targetMode);
+          syncGameDexes(GAME_CONFIGS[currentGameKey], targetMode);
         }
+
+        setCollectionMode(targetMode);
+        collectionMode = targetMode;
+        updateCollectionModePillsUI();
 
         window.location.hash = '';
         sharedBanner.style.display = 'none';
@@ -1118,8 +1174,8 @@ function checkSharedUrl() {
         currentDexId = loadSelectedDex(currentGameKey);
         currentDexConfig = resolveDexConfig(currentGameKey, currentDexId);
         if (currentDexConfig) currentDexId = currentDexConfig.id;
-        caughtSet = loadCaughtSet(currentDexConfig);
         currentEraKey = findGenEraForGame(currentGameKey);
+        caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
 
         window.location.hash = '';
         sharedBanner.style.display = 'none';
@@ -1160,18 +1216,19 @@ function init() {
   }
   if (pShiny === 'true') {
     setGlobalShiny(true);
+    collectionMode = getCollectionMode();
   }
 
   currentEraKey = findGenEraForGame(currentGameKey);
 
   // Sync dexes for current game on startup (merges regional & national caught pokémon)
-  syncGameDexes(GAME_CONFIGS[currentGameKey]);
-  caughtSet = loadCaughtSet(currentDexConfig);
+  syncGameDexes(GAME_CONFIGS[currentGameKey], collectionMode);
+  caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
 
   loadLocalDatabase(GAME_CONFIGS).then((importedCount) => {
     if (importedCount) {
-      syncGameDexes(GAME_CONFIGS[currentGameKey]);
-      caughtSet = loadCaughtSet(currentDexConfig);
+      syncGameDexes(GAME_CONFIGS[currentGameKey], collectionMode);
+      caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
     }
     setupEventListeners();
     updateQuickFilterPillsUI();

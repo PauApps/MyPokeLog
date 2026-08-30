@@ -40,16 +40,18 @@ function base64UrlToUint8(base64Url) {
 }
 
 /**
- * Encodes current game, dexId, and caughtSet into a compact share string.
+ * Encodes current game, dexId, caughtSet, and collection mode into a compact share string.
  * @param {string} gameKey - Game key (e.g. 'gen9_paldea')
  * @param {string} dexId - Unique Dex ID (e.g. 'gen9_sv_paldea' or 'gen6_xy_central')
  * @param {Array} activeList - Active list of Pokemon objects in dex order
  * @param {Set} caughtSet - Set of caught national numbers
- * @returns {string} Encoded share code: "gameKey:dexId:base64"
+ * @param {string} [mode='normal'] - Collection mode ('normal' | 'shiny')
+ * @returns {string} Encoded share code: "gameKey:dexId:mode:base64"
  */
-export function encodeShareState(gameKey, dexId, activeList, caughtSet) {
+export function encodeShareState(gameKey, dexId, activeList, caughtSet, mode = 'normal') {
   if (!gameKey || !activeList || !caughtSet) return '';
   const effectiveDexId = dexId || 'default';
+  const effectiveMode = mode === 'shiny' ? 'shiny' : 'normal';
   const byteCount = Math.ceil(activeList.length / 8);
   const bytes = new Uint8Array(byteCount);
 
@@ -63,12 +65,12 @@ export function encodeShareState(gameKey, dexId, activeList, caughtSet) {
   });
 
   const b64 = uint8ToBase64Url(bytes);
-  return `${gameKey}:${effectiveDexId}:${b64}`;
+  return `${gameKey}:${effectiveDexId}:${effectiveMode}:${b64}`;
 }
 
 /**
- * Decodes a share string back into gameKey, dexId, dexConfig, and caughtSet.
- * Supports both new format (gameKey:dexId:bitset) and legacy format (gameKey:dexMode:bitset).
+ * Decodes a share string back into gameKey, dexId, dexConfig, caughtSet, and mode.
+ * Supports canonical 4-part format (gameKey:dexId:mode:bitset) and legacy formats (gameKey:dexId:bitset).
  * Rejects invalid games or unknown dex IDs without silent fallbacks.
  *
  * @param {string} shareStr - Share code string
@@ -82,7 +84,21 @@ export function decodeShareState(shareStr, GAME_CONFIGS, customDexRegistryOrFn) 
   const parts = shareStr.split(':');
   if (parts.length < 3) return null;
 
-  const [gameKey, dexIdentifier, b64] = parts;
+  let gameKey = '';
+  let dexIdentifier = '';
+  let mode = 'normal';
+  let b64 = '';
+  let isLegacy = false;
+
+  if (parts.length >= 4) {
+    [gameKey, dexIdentifier, mode, b64] = parts;
+    if (mode !== 'shiny') mode = 'normal';
+  } else {
+    [gameKey, dexIdentifier, b64] = parts;
+    mode = 'normal';
+    isLegacy = true;
+  }
+
   if (!gameKey || !dexIdentifier || !b64) return null;
 
   const game = GAME_CONFIGS ? GAME_CONFIGS[gameKey] : null;
@@ -91,7 +107,6 @@ export function decodeShareState(shareStr, GAME_CONFIGS, customDexRegistryOrFn) 
   // Resolve target dex:
   // 1. Direct match by dex.id (new canonical format)
   let targetDex = game.dexes.find(d => d.id === dexIdentifier);
-  let isLegacy = false;
 
   // 2. Legacy backwards compatibility: 'regional' or 'national'
   if (!targetDex) {
@@ -144,6 +159,7 @@ export function decodeShareState(shareStr, GAME_CONFIGS, customDexRegistryOrFn) 
       dexId: targetDex.id,
       dexConfig: targetDex,
       caughtSet,
+      mode,
       count: caughtSet.size,
       total: dexIds.length,
       isLegacy
@@ -156,8 +172,8 @@ export function decodeShareState(shareStr, GAME_CONFIGS, customDexRegistryOrFn) 
 /**
  * Generates the full shareable URL with hash.
  */
-export function generateShareUrl(gameKey, dexId, activeList, caughtSet) {
-  const code = encodeShareState(gameKey, dexId, activeList, caughtSet);
+export function generateShareUrl(gameKey, dexId, activeList, caughtSet, mode = 'normal') {
+  const code = encodeShareState(gameKey, dexId, activeList, caughtSet, mode);
   const baseUrl = (typeof window !== 'undefined' && window.location)
     ? (window.location.origin + window.location.pathname)
     : 'https://mypokelog.app/';

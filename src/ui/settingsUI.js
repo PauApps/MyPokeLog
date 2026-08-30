@@ -69,7 +69,7 @@ export function renderSettingsScreen(options) {
     containerEl, currentEraKey, currentGameKey, currentDexId,
     onSelectEra, onSelectGame, onSelectDex, onToggleShiny,
     onSelectLanguage, onExportGame, onExportGlobal, onImportData,
-    onShare, onResetProgress
+    onShare, onResetProgress, syncStatus, onGoogleLogin, onGoogleLogout
   } = options;
 
   if (!containerEl) return;
@@ -93,14 +93,12 @@ export function renderSettingsScreen(options) {
 
   const group = GEN_ERA_MAPPING[currentEraKey] || GEN_ERA_MAPPING.gen9;
 
-
   const gamesListHTML = group.games.map(g => {
     const isSelected = g.key === currentGameKey;
     const gConfig = GAME_CONFIGS[g.key];
     const mascotId = GAME_MASCOT_MAP[g.key] || 25;
     const spriteUrl = getPrimarySpriteUrl(mascotId, false);
     
-    // Always resolve game name dynamically in current language
     const rawName = gConfig ? gConfig.name : getLocalizedGameLabel(g.key);
     const cleanName = rawName.replace(/^Gen\s*\d+:\s*/i, '').replace(/\s*\([^)]*\)/g, '').trim();
     
@@ -141,6 +139,29 @@ export function renderSettingsScreen(options) {
     </div>`;
   }
 
+  // Cloud Sync Card UI rendering
+  const currentSync = syncStatus || { status: 'unauthenticated', user: null };
+  let syncStatusBadgeHTML = '';
+  let syncActionBtnHTML = '';
+
+  if (currentSync.status === 'authenticated' || currentSync.status === 'synced') {
+    const email = (currentSync.user && currentSync.user.email) ? currentSync.user.email : 'Google Account';
+    syncStatusBadgeHTML = `<span class="sync-badge sync-success" style="background: rgba(16, 185, 129, 0.15); color: #10b981; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600;">✓ Conectado: ${email}</span>`;
+    syncActionBtnHTML = `<button type="button" class="settings-action-btn" id="btn-cloud-logout" style="border-color: rgba(239, 68, 68, 0.4); color: #ef4444;"><span class="btn-icon">${getIcon('close')}</span><span>Cerrar sesión de Google</span></button>`;
+  } else if (currentSync.status === 'authenticating' || currentSync.status === 'syncing') {
+    syncStatusBadgeHTML = `<span class="sync-badge sync-working" style="background: rgba(59, 130, 246, 0.15); color: #3b82f6; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600;">⌛ Sincronizando datos...</span>`;
+    syncActionBtnHTML = `<button type="button" class="settings-action-btn" disabled style="opacity: 0.6;"><span>Conectando...</span></button>`;
+  } else if (currentSync.status === 'offline') {
+    syncStatusBadgeHTML = `<span class="sync-badge sync-offline" style="background: rgba(245, 158, 11, 0.15); color: #f59e0b; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600;">⚡ Sin conexión (Guardado en local)</span>`;
+    syncActionBtnHTML = `<button type="button" class="settings-action-btn" id="btn-cloud-logout"><span>Cerrar sesión</span></button>`;
+  } else if (currentSync.status === 'error') {
+    syncStatusBadgeHTML = `<span class="sync-badge sync-error" style="background: rgba(239, 68, 68, 0.15); color: #ef4444; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600;">⚠ Error de sincronización</span>`;
+    syncActionBtnHTML = `<button type="button" class="settings-action-btn" id="btn-cloud-login"><span class="btn-icon">${getIcon('globe')}</span><span>Reintentar Google Sign-In</span></button>`;
+  } else {
+    syncStatusBadgeHTML = `<span class="sync-badge sync-none" style="background: rgba(148, 163, 184, 0.15); color: #94a3b8; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600;">Sin cuenta conectada</span>`;
+    syncActionBtnHTML = `<button type="button" class="settings-action-btn" id="btn-cloud-login" style="border-color: rgba(59, 130, 246, 0.5); background: rgba(59, 130, 246, 0.1); color: #60a5fa;"><span class="btn-icon">${getIcon('globe')}</span><span>Conectar cuenta de Google</span></button>`;
+  }
+
   containerEl.innerHTML = `
     <div class="screen-header">
       <h1 class="screen-title" data-i18n="settingsView.title">${t('settingsView.title')}</h1>
@@ -158,6 +179,21 @@ export function renderSettingsScreen(options) {
         ${dexSelectorHTML}
       </div>
       <div class="settings-desktop-right-col">
+
+        <!-- Optional Cloud Sync Card -->
+        <div class="settings-section">
+          <div class="settings-section-title"><span class="settings-title-icon">${getIcon('globe')}</span><span>Sincronización en la Nube (Opcional)</span></div>
+          <div class="settings-card" style="display: flex; flex-direction: column; gap: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+              <span style="font-size: 13px; color: #cbd5e1; max-width: 280px;">Conecta tu cuenta de Google para mantener tu progreso sincronizado automáticamente entre varios dispositivos.</span>
+              ${syncStatusBadgeHTML}
+            </div>
+            <div style="margin-top: 4px;">
+              ${syncActionBtnHTML}
+            </div>
+          </div>
+        </div>
+
         <div class="settings-section">
           <div class="settings-section-title"><span class="settings-title-icon">${getIcon('sliders')}</span><span data-i18n="settingsView.preferences">${t('settingsView.preferences')}</span></div>
           <div class="settings-card" style="display: flex; flex-direction: column; gap: 14px;">
@@ -223,4 +259,13 @@ export function renderSettingsScreen(options) {
   if (btnShare) btnShare.addEventListener('click', onShare);
   const btnReset = containerEl.querySelector('#btn-settings-reset');
   if (btnReset) btnReset.addEventListener('click', onResetProgress);
+
+  const btnCloudLogin = containerEl.querySelector('#btn-cloud-login');
+  if (btnCloudLogin && onGoogleLogin) {
+    btnCloudLogin.addEventListener('click', onGoogleLogin);
+  }
+  const btnCloudLogout = containerEl.querySelector('#btn-cloud-logout');
+  if (btnCloudLogout && onGoogleLogout) {
+    btnCloudLogout.addEventListener('click', onGoogleLogout);
+  }
 }

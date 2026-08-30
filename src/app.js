@@ -21,6 +21,14 @@ import { initI18n, getLanguage, setLanguage, t, translateDOM } from './i18n/i18n
 import { findGenEraForGame } from './ui/filterUI.js';
 import { getFlagSvg, getIcon } from './ui/icons.js';
 import { trackCollectionModeChange, trackCatchToggle } from './services/analyticsService.js';
+import {
+  initSyncService,
+  trackPokemonCatch,
+  getSyncStatus,
+  onSyncStatusChange,
+  loginWithGoogleAction,
+  logoutAction
+} from './services/syncService.js';
 
 // ==========================================
 // Application State
@@ -279,7 +287,10 @@ function refreshUI() {
       onExportGlobal: handleExportGlobal,
       onImportData: handleImportData,
       onShare: handleShareAction,
-      onResetProgress: handleResetProgress
+      onResetProgress: handleResetProgress,
+      syncStatus: getSyncStatus(),
+      onGoogleLogin: handleGoogleLogin,
+      onGoogleLogout: handleGoogleLogout
     });
   }
 }
@@ -397,9 +408,30 @@ function handleToggleCaught(id, shouldBeCaught) {
   }
 
   togglePokemonInGame(GAME_CONFIGS[currentGameKey], id, shouldBeCaught, collectionMode);
+  trackPokemonCatch(GAME_CONFIGS[currentGameKey], currentDexConfig, collectionMode, id, shouldBeCaught);
   caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
   refreshUI();
   trackCatchToggle(shouldBeCaught ? 'catch' : 'release', collectionMode, id, currentGameKey);
+}
+
+async function handleGoogleLogin() {
+  try {
+    await loginWithGoogleAction(GAME_CONFIGS, refreshUI);
+    showToast('✓ Conectado correctamente a tu cuenta de Google.');
+    refreshUI();
+  } catch (err) {
+    showToast('⚠ Error al conectar con Google: ' + (err.message || err));
+  }
+}
+
+async function handleGoogleLogout() {
+  try {
+    await logoutAction();
+    showToast('Sesión cerrada. Tu progreso continuará guardándose localmente.');
+    refreshUI();
+  } catch (err) {
+    showToast('⚠ Error al cerrar sesión: ' + (err.message || err));
+  }
 }
 
 function handleOpenModal(id) {
@@ -1234,8 +1266,16 @@ function init() {
     updateQuickFilterPillsUI();
     refreshUI();
     checkSharedUrl();
+    initSyncService(GAME_CONFIGS, () => {
+      caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
+      refreshUI();
+    });
+    onSyncStatusChange(() => {
+      if (activeTab === 'settings') {
+        refreshUI();
+      }
+    });
   });
-
 
   window.addEventListener('hashchange', checkSharedUrl);
 }

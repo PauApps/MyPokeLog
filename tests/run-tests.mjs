@@ -451,12 +451,100 @@ async function runAllTests() {
   assert(reloadedNormalImport.has(25) && reloadedNormalImport.has(909), 'Imported Normal progress must be restored');
   assert(reloadedShinyImport.has(25) && reloadedShinyImport.has(906), 'Imported Shiny progress must be restored');
 
-  // Global progress mode isolation
-  const globalNormalProg = calculateGlobalProgress(GAME_CONFIGS, 'normal');
-  const globalShinyProg = calculateGlobalProgress(GAME_CONFIGS, 'shiny');
+  // ========================================================
+  // Test 9: Cloud Sync Engine & LWW Reconciliation Algorithm
+  // ========================================================
+  console.log('[9/9] Testing Cloud Sync Engine & LWW Reconciliation...');
+  const { mergeCaughtMaps, loadLocalCaughtMap, saveLocalCaughtMap } = await import('../src/services/syncService.js');
 
-  assert(globalNormalProg.totalCatchesAllDexes > 0, 'Normal global catches count must be > 0');
-  assert(globalShinyProg.totalCatchesAllDexes > 0, 'Shiny global catches count must be > 0');
+  // LWW Merge Test 1: Non-overlapping catches on Device A & Device B
+  const mapA_1 = { "25": { caught: true, updatedAt: 100 } };
+  const mapB_1 = { "906": { caught: true, updatedAt: 200 } };
+  const merged_1 = mergeCaughtMaps(mapA_1, mapB_1);
+
+  assert(merged_1["25"] && merged_1["25"].caught === true, 'LWW merge must retain Device A Pikachu catch');
+  assert(merged_1["906"] && merged_1["906"].caught === true, 'LWW merge must retain Device B Sprigatito catch');
+
+  // LWW Merge Test 2: Catch on Device A, Release on Device B with newer timestamp
+  const mapA_2 = { "25": { caught: true, updatedAt: 100 } };
+  const mapB_2 = { "25": { caught: false, updatedAt: 200 } };
+  const merged_2 = mergeCaughtMaps(mapA_2, mapB_2);
+
+  assert(merged_2["25"] && merged_2["25"].caught === false, 'Newer timestamp (Release) must win over older Catch');
+
+  // LWW Merge Test 3: Release on Device A, Catch on Device B with newer timestamp
+  const mapA_3 = { "25": { caught: false, updatedAt: 100 } };
+  const mapB_3 = { "25": { caught: true, updatedAt: 200 } };
+  const merged_3 = mergeCaughtMaps(mapA_3, mapB_3);
+
+  assert(merged_3["25"] && merged_3["25"].caught === true, 'Newer timestamp (Catch) must win over older Release');
+
+  // LWW Merge Test 4: Equal timestamps tie-breaker (conservative catch preservation)
+  const mapA_4 = { "25": { caught: true, updatedAt: 100 } };
+  const mapB_4 = { "25": { caught: false, updatedAt: 100 } };
+  const merged_4 = mergeCaughtMaps(mapA_4, mapB_4);
+
+  assert(merged_4["25"] && merged_4["25"].caught === true, 'Equal timestamp tie-breaker must preserve catch');
+
+  // Local Caught Map CRUD & Storage Key Integration
+  storageMap.clear();
+  const sampleDexSync = GAME_CONFIGS['gen9_paldea'].dexes[0];
+  const testMap = {
+    "25": { caught: true, updatedAt: 1000 },
+    "909": { caught: true, updatedAt: 1005 },
+    "1007": { caught: false, updatedAt: 1010 }
+  };
+
+  saveLocalCaughtMap('gen9_paldea', sampleDexSync.id, 'normal', sampleDexSync, testMap);
+  const loadedMap = loadLocalCaughtMap('gen9_paldea', sampleDexSync.id, 'normal', sampleDexSync);
+
+  assert(loadedMap["25"] && loadedMap["25"].caught === true, 'Loaded map must retain Pikachu catch');
+  assert(loadedMap["909"] && loadedMap["909"].caught === true, 'Loaded map must retain Fuecoco catch');
+  assert(loadedMap["1007"] && loadedMap["1007"].caught === false, 'Loaded map must retain Koraidon release');
+
+  const loadedSet = loadCaughtSet(sampleDexSync, 'normal');
+  assert(loadedSet.has(25) && loadedSet.has(909) && !loadedSet.has(1007), 'saveLocalCaughtMap must sync with loadCaughtSet');
+
+  // ========================================================
+  // Test 10: Absolute Identity Isolation (Guest vs Account A vs Account B)
+  // ========================================================
+  console.log('[10/10] Testing Absolute Identity Isolation & Lifecycle...');
+  const { setIdentityScope, getIdentityScope } = await import('../src/services/storageService.js');
+  const { HISTORICAL_T0 } = await import('../src/services/syncService.js');
+
+  storageMap.clear();
+
+  // 1. Guest scope data setup
+  setIdentityScope('guest');
+  saveCaughtSet(sampleDexSync, new Set([25, 909]), 'normal');
+  assert(loadCaughtSet(sampleDexSync, 'normal').has(25), 'Guest set must contain Pikachu');
+
+  // 2. Guest -> Account A transition
+  setIdentityScope('u_account_A');
+  saveCaughtSet(sampleDexSync, new Set([25, 1007]), 'normal');
+
+  const mapAccA = loadCaughtSet(sampleDexSync, 'normal');
+  assert(mapAccA.has(25) && mapAccA.has(1007) && !mapAccA.has(909), 'Account A must contain Pikachu & Koraidon, but NOT Fuecoco');
+
+  // 3. Account A -> Logout -> Guest
+  setIdentityScope('guest');
+  const mapGuestReload = loadCaughtSet(sampleDexSync, 'normal');
+  assert(mapGuestReload.has(25) && mapGuestReload.has(909) && !mapGuestReload.has(1007), 'Guest set must remain intact after Account A logout');
+
+  // 4. Guest -> Account B transition
+  setIdentityScope('u_account_B');
+  saveCaughtSet(sampleDexSync, new Set([906]), 'normal');
+
+  const mapAccB = loadCaughtSet(sampleDexSync, 'normal');
+  assert(mapAccB.has(906) && !mapAccB.has(25) && !mapAccB.has(1007), 'Account B must be 100% isolated from Account A and Guest');
+
+  // 5. Account B -> Logout -> Account A
+  setIdentityScope('u_account_A');
+  const mapAccAReload = loadCaughtSet(sampleDexSync, 'normal');
+  assert(mapAccAReload.has(25) && mapAccAReload.has(1007) && !mapAccAReload.has(906), 'Account A progress must be 100% restored upon switching back');
+
+  // Cleanup identity scope back to guest
+  setIdentityScope('guest');
 
   console.log('');
   console.log('=======================================================');

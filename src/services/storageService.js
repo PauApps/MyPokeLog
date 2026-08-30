@@ -136,12 +136,48 @@ export function saveSelectedMode(mode) {
 }
 
 // ============================================================
-// Storage Key Helper (Normal vs Shiny)
+// Identity Scope & Storage Key Helper (Guest vs Authenticated Accounts)
 // ============================================================
 
-export function getStorageKey(dexConfig, mode = 'normal') {
+const LAST_AUTH_UID_KEY = 'pokedex_last_auth_uid';
+
+function getInitialIdentityScope() {
+  if (typeof localStorage === 'undefined') return 'guest';
+  const lastUid = localStorage.getItem(LAST_AUTH_UID_KEY);
+  if (lastUid) {
+    return lastUid.startsWith('u_') ? lastUid : `u_${lastUid}`;
+  }
+  return 'guest';
+}
+
+let activeIdentityScope = getInitialIdentityScope();
+
+export function setIdentityScope(identityId) {
+  if (!identityId || identityId === 'guest') {
+    activeIdentityScope = 'guest';
+    if (typeof localStorage !== 'undefined') {
+      localStorage.removeItem(LAST_AUTH_UID_KEY);
+    }
+  } else {
+    activeIdentityScope = identityId.startsWith('u_') ? identityId : `u_${identityId}`;
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(LAST_AUTH_UID_KEY, activeIdentityScope);
+    }
+  }
+}
+
+export function getIdentityScope() {
+  return activeIdentityScope;
+}
+
+export function getStorageKey(dexConfig, mode = 'normal', identityId = activeIdentityScope) {
   if (!dexConfig || !dexConfig.storageKey) return null;
-  return mode === 'shiny' ? `${dexConfig.storageKey}_shiny` : dexConfig.storageKey;
+  const baseKey = mode === 'shiny' ? `${dexConfig.storageKey}_shiny` : dexConfig.storageKey;
+  if (!identityId || identityId === 'guest') {
+    return baseKey; // Guest uses canonical keys (e.g. dex_gen9_sv_paldea) for 100% backward compatibility
+  }
+  const scope = identityId.startsWith('u_') ? identityId : `u_${identityId}`;
+  return `${scope}__${baseKey}`; // e.g. u_uid123__dex_gen9_sv_paldea
 }
 
 // ============================================================

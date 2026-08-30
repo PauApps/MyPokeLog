@@ -34,3 +34,20 @@ export function trackCatchToggle(action, mode, pokemonId, gameKey) {
     game_key: gameKey || 'unknown'
   });
 }
+
+/**
+ * Tracks Google Authentication events (Zero PII).
+ */
+export function trackAuthEvent(eventName, params = {}) {
+  trackEvent(eventName, {
+    auth_method: 'google',
+    ...params
+  });
+}
+
+/**
+ * Tracks Cloud Synchronization events.
+ */
+export function trackSyncEvent(eventName, params = {}) {
+  trackEvent(eventName, params);
+}

@@ -133,6 +133,18 @@ export default {
     toggleNormal: "Normal Pokédex",
     toggleShiny: "Shiny Pokédex"
   },
+  cloudSync: {
+    title: "Cloud Sync (Optional)",
+    subtitle: "Connect your Google account to automatically keep your progress synced across multiple devices.",
+    unauthenticated: "No account connected",
+    connecting: "Connecting...",
+    connected: "✓ Connected",
+    syncing: "⌛ Syncing data...",
+    offline: "⚡ Offline (Local save)",
+    error: "⚠ Sync error",
+    loginBtn: "Connect Google Account",
+    logoutBtn: "Sign out of Google"
+  },
   dexModes: {
     regional: "Regional Pokédex",
     national: "National Pokédex"

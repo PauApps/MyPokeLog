@@ -77,6 +77,14 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
 
+  // 0. Bypass Service Worker for Firebase / Google Auth & Firestore API calls
+  if (url.hostname.includes('firebase') || 
+      url.hostname.includes('firestore') || 
+      url.hostname.includes('identitytoolkit') ||
+      url.hostname.includes('securetoken')) {
+    return;
+  }
+
   // 1. Sprites & Flag Images (jsDelivr, GitHub, pokemon.com, flagcdn.com, image extensions) -> Cache First strategy
   if (url.hostname.includes('jsdelivr.net') || 
       url.hostname.includes('githubusercontent.com') || 

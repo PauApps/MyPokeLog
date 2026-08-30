@@ -179,7 +179,7 @@ export function renderProgressScreen(containerEl, activeList, caughtSet, options
 
     <!-- Pestañas Rápidas de Progreso -->
     <div class="progress-subtabs-row">
-      <button type="button" class="progress-subtab-btn ${activeProgressSubTab === 'all' ? 'active' : ''}" data-subtab="all">Todo</button>
+      <button type="button" class="progress-subtab-btn ${activeProgressSubTab === 'all' ? 'active' : ''}" data-subtab="all" data-i18n="progressView.subtabAll">${t('progressView.subtabAll')}</button>
       <button type="button" class="progress-subtab-btn ${activeProgressSubTab === 'active' ? 'active' : ''}" data-subtab="active">${activeDexTitleText}</button>
       <button type="button" class="progress-subtab-btn ${activeProgressSubTab === 'global' ? 'active' : ''}" data-subtab="global">${globalTitleText}</button>
     </div>
@@ -194,15 +194,15 @@ export function renderProgressScreen(containerEl, activeList, caughtSet, options
       <div class="progress-kpi-grid">
         <div class="kpi-card kpi-caught">
           <span class="kpi-value">${caughtNormal} / ${total}</span>
-          <span class="kpi-label">CAPTURADOS (NORMAL)</span>
+          <span class="kpi-label">${t('progressView.caughtNormalBadge')}</span>
         </div>
         <div class="kpi-card kpi-shiny" style="border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.08);">
           <span class="kpi-value" style="color: #f59e0b;">${caughtShiny} / ${total}</span>
-          <span class="kpi-label" style="color: #fbbf24;">✨ CAPTURADOS (SHINY)</span>
+          <span class="kpi-label" style="color: #fbbf24;">${t('progressView.caughtShinyBadge')}</span>
         </div>
         <div class="kpi-card kpi-completed">
           <span class="kpi-value">${completionPctNormal}% / ${completionPctShiny}%</span>
-          <span class="kpi-label">COMPLETADO (N / S)</span>
+          <span class="kpi-label">${t('progressView.completedDualBadge')}</span>
         </div>
       </div>
 
@@ -243,30 +243,30 @@ export function renderProgressScreen(containerEl, activeList, caughtSet, options
       <div class="progress-kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));">
         <div class="kpi-card kpi-caught">
           <span class="kpi-value">${globalNormalStats.uniqueCaughtCount} / 1025</span>
-          <span class="kpi-label">NORMALES ÚNICAS (${globalNormalStats.uniquePercentage}%)</span>
+          <span class="kpi-label">${t('progressView.uniqueNormalBadge', { pct: globalNormalStats.uniquePercentage })}</span>
         </div>
         <div class="kpi-card kpi-shiny" style="border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.08);">
           <span class="kpi-value" style="color: #f59e0b;">${globalShinyStats.uniqueCaughtCount} / 1025</span>
-          <span class="kpi-label" style="color: #fbbf24;">✨ SHINYS ÚNICAS (${globalShinyStats.uniquePercentage}%)</span>
+          <span class="kpi-label" style="color: #fbbf24;">${t('progressView.uniqueShinyBadge', { pct: globalShinyStats.uniquePercentage })}</span>
         </div>
         <div class="kpi-card kpi-completed">
           <span class="kpi-value">${globalNormalStats.completedGamesCount} | ✨ ${globalShinyStats.completedGamesCount}</span>
-          <span class="kpi-label">JUEGOS COMPLETADOS</span>
+          <span class="kpi-label">${t('progressView.gamesCompletedBadge')}</span>
         </div>
         <div class="kpi-card kpi-pending">
           <span class="kpi-value">${globalNormalStats.totalCatchesAllDexes} | ✨ ${globalShinyStats.totalCatchesAllDexes}</span>
-          <span class="kpi-label">CAPTURAS TOTALES</span>
+          <span class="kpi-label">${t('progressView.totalCatchesBadge')}</span>
         </div>
       </div>
 
       <!-- Colección Global de Especies Únicas (Normal vs Shiny Bars) -->
       <div class="progress-section-card" style="margin-top: 16px;">
         <div class="progress-section-header">
-          <span class="progress-section-label">Colección Global de Especies (1..1025)</span>
+          <span class="progress-section-label" data-i18n="progressView.uniqueSpeciesCardTitle">${t('progressView.uniqueSpeciesCardTitle')}</span>
         </div>
         
         <div class="progress-game-bar-label" style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; color: #e2e8f0;">
-          <span>Normales Únicas: <strong>${globalNormalStats.uniqueCaughtCount}</strong> / 1025</span>
+          <span>${t('progressView.uniqueNormalLabel')} <strong>${globalNormalStats.uniqueCaughtCount}</strong> / 1025</span>
           <span style="color: #10b981; font-weight: 700;">${globalNormalStats.uniquePercentage}%</span>
         </div>
         <div class="milestone-bar-track" style="margin-bottom: 14px; height: 10px; background: rgba(255,255,255,0.08); border-radius: 9999px; overflow: hidden;">
@@ -274,7 +274,7 @@ export function renderProgressScreen(containerEl, activeList, caughtSet, options
         </div>
 
         <div class="progress-game-bar-label" style="display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; color: #fbbf24;">
-          <span>✨ Shinys Únicas: <strong>${globalShinyStats.uniqueCaughtCount}</strong> / 1025</span>
+          <span>${t('progressView.uniqueShinyLabel')} <strong>${globalShinyStats.uniqueCaughtCount}</strong> / 1025</span>
           <span style="color: #f59e0b; font-weight: 700;">${globalShinyStats.uniquePercentage}%</span>
         </div>
         <div class="milestone-bar-track" style="height: 10px; background: rgba(255,255,255,0.08); border-radius: 9999px; overflow: hidden;">
@@ -285,8 +285,8 @@ export function renderProgressScreen(containerEl, activeList, caughtSet, options
       <!-- Desglose de Progreso por Juego (Normal + Shiny) -->
       <div class="progress-section-card" style="margin-top: 16px;">
         <div class="progress-section-header">
-          <span class="progress-section-label">Progreso por Edición y Juego</span>
-          <span class="milestone-ratio" style="font-size: 11px;">Normal: ${globalNormalStats.completedGamesCount} | ✨ Shiny: ${globalShinyStats.completedGamesCount} completados</span>
+          <span class="progress-section-label" data-i18n="progressView.gamesProgressTitle">${t('progressView.gamesProgressTitle')}</span>
+          <span class="milestone-ratio" style="font-size: 11px;">${t('progressView.gamesCompletedDual', { normal: globalNormalStats.completedGamesCount, shiny: globalShinyStats.completedGamesCount })}</span>
         </div>
         <div class="progress-games-grid">
           ${gamesProgressHTML}

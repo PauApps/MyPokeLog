@@ -392,7 +392,7 @@ function handleSelectCollectionMode(mode) {
   caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
 
   refreshUI();
-  const labelText = validMode === 'shiny' ? 'Shiny' : 'Normal';
+  const labelText = validMode === 'shiny' ? t('collectionMode.shiny') : t('collectionMode.normal');
   showToast(t('toasts.modeChanged', { mode: labelText }));
   trackCollectionModeChange(validMode, currentGameKey);
 }
@@ -417,20 +417,20 @@ function handleToggleCaught(id, shouldBeCaught) {
 async function handleGoogleLogin() {
   try {
     await loginWithGoogleAction(GAME_CONFIGS, refreshUI);
-    showToast('✓ Conectado correctamente a tu cuenta de Google.');
+    showToast(t('toasts.googleConnected'));
     refreshUI();
   } catch (err) {
-    showToast('⚠ Error al conectar con Google: ' + (err.message || err));
+    showToast(t('toasts.googleLoginError', { error: err.message || err }));
   }
 }
 
 async function handleGoogleLogout() {
   try {
     await logoutAction();
-    showToast('Sesión cerrada. Tu progreso continuará guardándose localmente.');
+    showToast(t('toasts.googleLoggedOut'));
     refreshUI();
   } catch (err) {
-    showToast('⚠ Error al cerrar sesión: ' + (err.message || err));
+    showToast(t('toasts.googleLogoutError', { error: err.message || err }));
   }
 }
 
@@ -592,7 +592,7 @@ function getVisiblePokemonList() {
 function handleBulkToggle() {
   const visibleList = getVisiblePokemonList();
   if (visibleList.length === 0) {
-    showToast('No hay Pokémon visibles.');
+    showToast(t('toasts.noVisiblePokemon'));
     return;
   }
 
@@ -604,9 +604,9 @@ function handleBulkToggle() {
   });
 
   if (allCaught) {
-    showToast(`⌛ ${visibleList.length} Pokémon desmarcados.`);
+    showToast(t('toasts.bulkPendingCount', { count: visibleList.length }));
   } else {
-    showToast(`✓ ${visibleList.length} Pokémon marcados como capturados.`);
+    showToast(t('toasts.bulkCaughtCount', { count: visibleList.length }));
   }
 
   caughtSet = loadCaughtSet(currentDexConfig, collectionMode);
@@ -684,7 +684,7 @@ function fallbackCopy(text, successMsg) {
     document.body.removeChild(textArea);
     showToast(successMsg);
   } catch (e) {
-    showToast('❌ Error al copiar.');
+    showToast(t('toasts.copyError'));
   }
 }
 
@@ -699,7 +699,7 @@ function handleExportGame() {
     if (exportGameModalOverlay) exportGameModalOverlay.classList.add('active');
   } catch (err) {
     console.error('Error generating game JSON:', err);
-    showToast('❌ Error al exportar.');
+    showToast(t('toasts.exportError'));
   }
 }
 
@@ -710,7 +710,7 @@ function handleExportGlobal() {
     if (exportGlobalModalOverlay) exportGlobalModalOverlay.classList.add('active');
   } catch (err) {
     console.error('Error generating global JSON:', err);
-    showToast('❌ Error al exportar backup global.');
+    showToast(t('toasts.exportGlobalError'));
   }
 }
 
@@ -761,7 +761,7 @@ function handleShareAction() {
     }
   } catch (err) {
     console.error('Error generating share URL:', err);
-    showToast('❌ Error al generar enlace.');
+    showToast(t('toasts.shareError'));
   }
 }
 
@@ -978,7 +978,7 @@ function setupEventListeners() {
       const gConfig = GAME_CONFIGS[currentGameKey];
       const dexIds = DEX_REGISTRY[currentDexConfig ? currentDexConfig.dexKey : ''] || [];
       const jsonObj = generateExportJSON(gConfig, currentDexConfig, dexIds, caughtSet);
-      copyTextHelper(JSON.stringify(jsonObj, null, 2), '📋 JSON del juego copiado.');
+      copyTextHelper(JSON.stringify(jsonObj, null, 2), t('toasts.shareCopied'));
     });
   }
 
@@ -988,7 +988,7 @@ function setupEventListeners() {
       const dexIds = DEX_REGISTRY[currentDexConfig ? currentDexConfig.dexKey : ''] || [];
       const jsonObj = generateExportJSON(gConfig, currentDexConfig, dexIds, caughtSet);
       downloadExportJSONFile(jsonObj, currentDexConfig ? currentDexConfig.id : 'export');
-      showToast('💾 Archivo JSON descargado.');
+      showToast(t('toasts.jsonDownloaded'));
     });
   }
 
@@ -1003,14 +1003,14 @@ function setupEventListeners() {
   if (copyGlobalJsonBtn) {
     copyGlobalJsonBtn.addEventListener('click', () => {
       const jsonObj = generateGlobalJSON(GAME_CONFIGS);
-      copyTextHelper(JSON.stringify(jsonObj, null, 2), '📋 Backup global JSON copiado.');
+      copyTextHelper(JSON.stringify(jsonObj, null, 2), t('toasts.shareCopied'));
     });
   }
 
   if (downloadGlobalJsonBtn) {
     downloadGlobalJsonBtn.addEventListener('click', () => {
       downloadDatabaseFile(GAME_CONFIGS);
-      showToast('💾 Archivo pokedex_db.json descargado.');
+      showToast(t('toasts.backupDownloaded'));
     });
   }
 
@@ -1129,7 +1129,7 @@ function checkSharedUrl() {
 
   if (!decoded) {
     if (sharedBanner) sharedBanner.style.display = 'none';
-    showToast('Enlace compartido no válido o corrupto.');
+    showToast(t('toasts.invalidShareUrl'));
     return;
   }
 
@@ -1146,6 +1146,7 @@ function checkSharedUrl() {
     currentEraKey = findGenEraForGame(currentGameKey);
 
     const dexNameStr = currentDexConfig ? ` (${currentDexConfig.name})` : '';
+    const modeLabel = decoded.mode === 'shiny' ? ' (Shiny)' : '';
 
     sharedBanner.innerHTML = `
       <div class="shared-banner-info">
@@ -1156,18 +1157,18 @@ function checkSharedUrl() {
           </svg>
         </span>
         <div class="shared-banner-text">
-          <strong>Viendo progreso compartido:</strong>
-          <span>${decoded.count} / ${decoded.total} (${pct}%) en <em>${gName}${dexNameStr}</em>.</span>
+          <strong>${t('sharedBanner.viewing')}</strong>
+          <span>${t('sharedBanner.inGame', { count: decoded.count, total: decoded.total, pct, game: gName, dex: dexNameStr, mode: modeLabel })}</span>
         </div>
       </div>
       <div class="shared-banner-actions">
         <button type="button" class="btn-shared-action btn-shared-import" id="import-shared-btn">
           <span class="btn-icon">${getIcon('upload')}</span>
-          <span>Guardar en mi Pokédex</span>
+          <span>${t('sharedBanner.saveToDex')}</span>
         </button>
-        <button type="button" class="btn-shared-action btn-shared-close" id="close-shared-banner-btn" aria-label="Cerrar">
+        <button type="button" class="btn-shared-action btn-shared-close" id="close-shared-banner-btn" aria-label="${t('sharedBanner.close')}">
           <span class="btn-icon">${getIcon('close')}</span>
-          <span>Cerrar</span>
+          <span>${t('sharedBanner.close')}</span>
         </button>
       </div>
     `;

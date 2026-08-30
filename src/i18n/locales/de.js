@@ -45,7 +45,20 @@ export default {
     nextMilestone: "NÄCHSTER MEILENSTEIN",
     remainingText: "Dir fehlen noch {count}, um {target} zu erreichen.",
     allComplete: "Herzlichen Glückwunsch! Du hast 100% dieses Pokédex abgeschlossen.",
-    byType: "GEFANGEN NACH TYP"
+    byType: "GEFANGEN NACH TYP",
+    subtabAll: "Alle",
+    subtabActive: "Aktiver Pokédex",
+    subtabGlobal: "Globaler Fortschritt",
+    caughtNormalBadge: "GEFANGEN (NORMAL)",
+    caughtShinyBadge: "✨ GEFANGEN (SCHILLERND)",
+    completedDualBadge: "VOLLSTÄNDIG (N / S)",
+    uniqueNormalBadge: "EINZIGARTIGE NORMALE ({pct}%)",
+    uniqueShinyBadge: "✨ EINZIGARTIGE SCHILLERNDE ({pct}%)",
+    gamesCompletedBadge: "SPIELE ABGESCHLOSSEN",
+    totalCatchesBadge: "GESAMTFÄNGE",
+    uniqueNormalLabel: "Einzigartige Normale:",
+    uniqueShinyLabel: "✨ Einzigartige Schillernde:",
+    gamesCompletedDual: "Normal: {normal} | ✨ Schillernd: {shiny} abgeschlossen"
   },
   filterSheet: {
     title: "Nach Typ filtern",
@@ -136,13 +149,15 @@ export default {
     title: "Cloud-Synchronisation (Optional)",
     subtitle: "Verbinde dein Google-Konto, um deinen Fortschritt automatisch auf mehreren Geräten zu synchronisieren.",
     unauthenticated: "Kein Konto verbunden",
-    connecting: "Verbinde...",
-    connected: "✓ Verbunden",
-    syncing: "⌛ Synchronisiere Daten...",
-    offline: "⚡ Offline (Lokale Speicherung)",
+    connecting: "Verbinden...",
+    connected: "✓ Verbunden: {email}",
+    syncing: "⌛ Daten werden synchronisiert...",
+    offline: "⚡ Offline (Lokal gespeichert)",
     error: "⚠ Synchronisationsfehler",
     loginBtn: "Mit Google-Konto verbinden",
-    logoutBtn: "Von Google abmelden"
+    logoutBtn: "Von Google abmelden",
+    retryBtn: "Google-Anmeldung wiederholen",
+    offlineLogoutBtn: "Abmelden"
   },
   dexModes: {
     regional: "Regionaler Pokédex",
@@ -231,8 +246,10 @@ export default {
     }
   },
   sharedBanner: {
-    viewing: "Geteilter Fortschritt wird angezeigt:",
-    inGame: "in {game}"
+    viewing: "Geteilter Fortschritt anzeigen:",
+    inGame: "{count} / {total} ({pct}%) in {game}{dex}{mode}.",
+    saveToDex: "In meinem Pokédex speichern",
+    close: "Schließen"
   },
   toasts: {
     caught: "✓ Gefangen: {name}",
@@ -247,7 +264,21 @@ export default {
     shareCopied: "Fortschrittslink in die Zwischenablage kopiert.",
     shareSuccess: "Fortschritt geteilt.",
     importSuccess: "{mode} importiert: +{count} Pokémon integriert.",
-    sharedSaved: "Fortschritt von {game} in deinem Pokédex gespeichert."
+    sharedSaved: "Fortschritt von {game} in deinem Pokédex gespeichert.",
+    googleConnected: "✓ Erfolgreich mit deinem Google-Konto verbunden.",
+    googleLoginError: "⚠ Fehler beim Verbinden mit Google: {error}",
+    googleLoggedOut: "Abgemeldet. Dein Fortschritt wird weiterhin lokal gespeichert.",
+    googleLogoutError: "⚠ Fehler beim Abmelden: {error}",
+    invalidShareUrl: "Ungültiger oder beschädigter Freigabelink.",
+    noVisiblePokemon: "Keine sichtbaren Pokémon gefunden.",
+    bulkPendingCount: "⌛ {count} Pokémon abgewählt.",
+    bulkCaughtCount: "✓ {count} Pokémon als gefangen markiert.",
+    copyError: "❌ Fehler beim Kopieren.",
+    exportError: "❌ Fehler beim Exportieren.",
+    exportGlobalError: "❌ Fehler beim globalen Backup-Export.",
+    shareError: "❌ Fehler beim Erstellen des Freigabelinks.",
+    jsonDownloaded: "💾 JSON-Datei heruntergeladen.",
+    backupDownloaded: "💾 pokedex_db.json-Datei heruntergeladen."
   },
   types: {
     Grass: "Pflanze", Fire: "Feuer", Water: "Wasser", Bug: "Käfer",

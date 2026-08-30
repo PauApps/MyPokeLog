@@ -48,6 +48,9 @@ async function runAllTests() {
   } = await import('../src/services/storageService.js');
   const es = (await import('../src/i18n/locales/es.js')).default;
   const en = (await import('../src/i18n/locales/en.js')).default;
+  const de = (await import('../src/i18n/locales/de.js')).default;
+  const fr = (await import('../src/i18n/locales/fr.js')).default;
+  const it = (await import('../src/i18n/locales/it.js')).default;
 
   // ========================================================
   // Test 1: POKEMON_DATA & POKEMON_BY_ID
@@ -340,23 +343,30 @@ async function runAllTests() {
   }
 
   const esKeys = getNestedKeys(es);
-  const enKeys = getNestedKeys(en);
+  const locales = [
+    { code: 'en', dict: en },
+    { code: 'de', dict: de },
+    { code: 'fr', dict: fr },
+    { code: 'it', dict: it }
+  ];
 
-  const missingInEn = esKeys.filter(k => !enKeys.includes(k));
-  const missingInEs = enKeys.filter(k => !esKeys.includes(k));
+  locales.forEach(({ code, dict }) => {
+    const locKeys = getNestedKeys(dict);
+    const missingInLoc = esKeys.filter(k => !locKeys.includes(k));
+    const missingInEs = locKeys.filter(k => !esKeys.includes(k));
 
-  assert(missingInEn.length === 0, 'Keys missing in English dictionary: ' + missingInEn.join(', '));
-  assert(missingInEs.length === 0, 'Keys missing in Spanish dictionary: ' + missingInEs.join(', '));
+    assert(missingInLoc.length === 0, `Keys missing in ${code.toUpperCase()} dictionary: ` + missingInLoc.join(', '));
+    assert(missingInEs.length === 0, `Keys in ${code.toUpperCase()} missing in ES dictionary: ` + missingInEs.join(', '));
 
-  // Placeholder match
-  esKeys.forEach(k => {
-    const valEs = getValueByPath(es, k);
-    const valEn = getValueByPath(en, k);
-    if (typeof valEs === 'string' && typeof valEn === 'string') {
-      const phEs = getPlaceholders(valEs).join(',');
-      const phEn = getPlaceholders(valEn).join(',');
-      assert(phEs === phEn, 'Placeholder mismatch for key ' + k + ': ES(' + phEs + ') vs EN(' + phEn + ')');
-    }
+    esKeys.forEach(k => {
+      const valEs = getValueByPath(es, k);
+      const valLoc = getValueByPath(dict, k);
+      if (typeof valEs === 'string' && typeof valLoc === 'string') {
+        const phEs = getPlaceholders(valEs).join(',');
+        const phLoc = getPlaceholders(valLoc).join(',');
+        assert(phEs === phLoc, `Placeholder mismatch for key ${k}: ES(${phEs}) vs ${code.toUpperCase()}(${phLoc})`);
+      }
+    });
   });
 
   // ========================================================

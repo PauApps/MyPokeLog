@@ -10,7 +10,7 @@ const rootDir = path.resolve(__dirname, '..');
 console.log('🚀 Building 10 SEO Pre-rendered Landing Pages...');
 
 function renderHTML(landing) {
-  const canonicalUrl = `https://mypokelog.app/${landing.slug}`;
+  const canonicalUrl = `https://mypokelog.app/${landing.slug}/`;
   const ctaHref = `../index.html?game=${landing.gameKey || 'gen9_paldea'}&mode=${landing.dexMode || 'regional'}${landing.isShiny ? '&shiny=true' : ''}`;
 
   const relatedLinksHTML = (landing.relatedSlugs || []).map(rSlug => {
@@ -228,7 +228,7 @@ LANDINGS_DATA.forEach(landing => {
 // Build updated sitemap.xml
 const sitemapUrls = [
   'https://mypokelog.app/',
-  ...LANDINGS_DATA.map(l => `https://mypokelog.app/${l.slug}`)
+  ...LANDINGS_DATA.map(l => `https://mypokelog.app/${l.slug}/`)
 ];
 
 const sitemapXML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -241,6 +241,7 @@ ${sitemapUrls.map(url => `  <url>
 </urlset>`;
 
 fs.writeFileSync(path.join(rootDir, 'sitemap.xml'), sitemapXML, 'utf-8');
-console.log('  ✓ Updated: sitemap.xml with 11 total URLs (root + 10 landing pages)');
+console.log(`  ✓ Updated: sitemap.xml with ${sitemapUrls.length} total URLs (root + ${LANDINGS_DATA.length} landing pages)`);
 
-console.log('✨ All 10 SEO pre-rendered landing pages generated successfully!');
+console.log(`✨ All ${LANDINGS_DATA.length} SEO pre-rendered landing pages generated successfully!`);
+

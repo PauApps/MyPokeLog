@@ -2,6 +2,13 @@
  * Automated Integrity and Robustness Test Suite for MyPokeLog
  * Validates architecture v3.0 contracts, data integrity, storage, sharing, and i18n.
  */
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
 
 // 1. Setup global mocks for Node environment
 const storageMap = new Map();
@@ -555,6 +562,97 @@ async function runAllTests() {
 
   // Cleanup identity scope back to guest
   setIdentityScope('guest');
+
+  // ========================================================
+  // Test 11: SEO Canonical, Sitemap, Hreflang & Internal Linking
+  // ========================================================
+  console.log('[11/11] Testing SEO Canonical, Sitemap, Hreflang & Internal Linking...');
+  const { LANDINGS_DATA } = await import('../src/data/landingsData.js');
+
+  // A, B, C, D, E: Landings verification
+  for (const landing of LANDINGS_DATA) {
+    const landingHtmlPath = path.join(rootDir, landing.slug, 'index.html');
+    assert(fs.existsSync(landingHtmlPath), `Landing HTML file must exist for: ${landing.slug}`);
+    const content = fs.readFileSync(landingHtmlPath, 'utf-8');
+    const expectedCanonical = `https://mypokelog.app/${landing.slug}/`;
+
+    // A: Canonical
+    assert(
+      content.includes(`<link rel="canonical" href="${expectedCanonical}">`),
+      `Canonical for ${landing.slug} must end with / and match ${expectedCanonical}`
+    );
+    assert(
+      !content.includes(`https://mypokelog.app/${landing.slug}"`),
+      `No canonical or URL without trailing slash for ${landing.slug}`
+    );
+    assert(
+      !content.includes('https://mypokelog.app//'),
+      `No double slashes in URLs for ${landing.slug}`
+    );
+
+    // B: Open Graph
+    assert(
+      content.includes(`<meta property="og:url" content="${expectedCanonical}">`),
+      `og:url for ${landing.slug} must end with /`
+    );
+
+    // C: Twitter
+    assert(
+      content.includes(`<meta property="twitter:url" content="${expectedCanonical}">`),
+      `twitter:url for ${landing.slug} must end with /`
+    );
+
+    // D: Schema.org
+    assert(
+      content.includes(`"url": "${expectedCanonical}"`),
+      `Schema.org JSON-LD url for ${landing.slug} must end with /`
+    );
+
+    // E: Hreflang
+    assert(
+      content.includes(`<link rel="alternate" hreflang="en" href="${expectedCanonical}" />`),
+      `hreflang="en" for ${landing.slug} must end with /`
+    );
+    assert(
+      content.includes(`<link rel="alternate" hreflang="x-default" href="${expectedCanonical}" />`),
+      `hreflang="x-default" for ${landing.slug} must end with /`
+    );
+    assert(!content.includes('hreflang="es"'), `Landing ${landing.slug} must not declare nonexistent Spanish hreflang`);
+  }
+
+  // F, G, H: Sitemap verification
+  const sitemapPath = path.join(rootDir, 'sitemap.xml');
+  assert(fs.existsSync(sitemapPath), 'sitemap.xml must exist');
+  const sitemapContent = fs.readFileSync(sitemapPath, 'utf-8');
+  assert(!sitemapContent.includes('/index.html'), 'sitemap.xml must not contain /index.html');
+  assert(!sitemapContent.includes('https://mypokelog.app//'), 'sitemap.xml must not contain double slashes');
+
+  const locMatches = [...sitemapContent.matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
+  assert(locMatches.includes('https://mypokelog.app/'), 'sitemap.xml must contain Home URL https://mypokelog.app/');
+  for (const landing of LANDINGS_DATA) {
+    const expectedLandingUrl = `https://mypokelog.app/${landing.slug}/`;
+    assert(locMatches.includes(expectedLandingUrl), `sitemap.xml must contain ${expectedLandingUrl}`);
+    assert(!locMatches.includes(`https://mypokelog.app/${landing.slug}`), `sitemap.xml must NOT contain URL without trailing slash: ${landing.slug}`);
+  }
+  const uniqueUrls = new Set(locMatches);
+  assert(uniqueUrls.size === locMatches.length, 'sitemap.xml must have no duplicate URLs');
+
+  // I: Home Internal Linking
+  const indexHtmlPath = path.join(rootDir, 'index.html');
+  assert(fs.existsSync(indexHtmlPath), 'index.html must exist');
+  const indexContent = fs.readFileSync(indexHtmlPath, 'utf-8');
+
+  assert(indexContent.includes('href="./pokedex-tracker/"'), 'Home must contain direct HTML link to ./pokedex-tracker/');
+  assert(indexContent.includes('href="./scarlet-violet-pokedex/"'), 'Home must contain direct HTML link to ./scarlet-violet-pokedex/');
+  assert(indexContent.includes('href="./legends-z-a-pokedex/"'), 'Home must contain direct HTML link to ./legends-z-a-pokedex/');
+  assert(indexContent.includes('href="./legends-arceus-pokedex/"'), 'Home must contain direct HTML link to ./legends-arceus-pokedex/');
+
+  // J: Home Hreflang consistency
+  assert(indexContent.includes('<link rel="canonical" href="https://mypokelog.app/">'), 'Home canonical must be https://mypokelog.app/');
+  assert(indexContent.includes('<link rel="alternate" hreflang="x-default" href="https://mypokelog.app/" />'), 'Home must have x-default hreflang');
+  assert(!indexContent.includes('hreflang="fr" href="https://mypokelog.app/"'), 'Home must not have false French hreflang pointing to root');
+  assert(!indexContent.includes('hreflang="de" href="https://mypokelog.app/"'), 'Home must not have false German hreflang pointing to root');
+  assert(!indexContent.includes('hreflang="it" href="https://mypokelog.app/"'), 'Home must not have false Italian hreflang pointing to root');
 
   console.log('');
   console.log('=======================================================');

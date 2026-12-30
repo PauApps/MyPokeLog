@@ -138,9 +138,12 @@ function renderHTML(landing) {
       <h1 style="font-size: 34px; font-weight: 800; color: var(--text); margin: 0 0 14px 0; letter-spacing: -0.5px;">
         ${landing.h1}
       </h1>
-      <p style="font-size: 16px; color: var(--text-muted); max-width: 680px; margin: 0 auto 28px auto; line-height: 1.6;">
+      <p style="font-size: 16px; color: var(--text-muted); max-width: 680px; margin: 0 auto ${landing.clarification ? '12px' : '28px'} auto; line-height: 1.6;">
         ${landing.subtitle}
-      </p>
+      </p>${landing.clarification ? `
+      <p style="font-size: 14px; color: var(--text-dim); max-width: 680px; margin: 0 auto 28px auto; line-height: 1.55;">
+        ${landing.clarification}
+      </p>` : ''}
 
       <div style="display: flex; justify-content: center; gap: 14px; flex-wrap: wrap;">
         <a href="${ctaHref}" class="btn btn-accent" style="padding: 14px 30px; font-size: 15px; font-weight: 800; border-radius: 12px; box-shadow: 0 8px 20px var(--accent-glow);">
@@ -151,7 +154,14 @@ function renderHTML(landing) {
       <div style="margin-top: 24px; font-size: 12px; color: var(--text-dim); font-weight: 600;">
         ✨ ${landing.heroHighlight}
       </div>
-    </section>
+    </section>${landing.screenshot ? `
+
+    <!-- App Screenshot Preview -->
+    <section style="margin-bottom: 40px;">
+      <figure style="margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);">
+        <img src="${landing.screenshot.src}" alt="${landing.screenshot.alt}" width="${landing.screenshot.width}" height="${landing.screenshot.height}" loading="lazy" decoding="async" style="display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--border);">
+      </figure>
+    </section>` : ''}
 
     <!-- Overview Prose -->
     <section style="margin-bottom: 40px;">

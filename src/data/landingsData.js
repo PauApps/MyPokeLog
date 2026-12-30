@@ -61,16 +61,23 @@ export const LANDINGS_DATA = [
   {
     slug: "shiny-tracker",
     title: "Pokémon Shiny Tracker & Checklist | MyPokeLog",
-    description: "Track your Shiny Pokémon collection with our free Shiny Pokédex tracker. Preview official Shiny sprites and manage your shiny hunts.",
+    description: "Track your shiny Pokémon collection for free. Check off shinies by game, explore official sprites from Gen 1–9 and Legends Z-A, and use it offline. No account needed.",
     primaryKeyword: "Pokémon Shiny Tracker",
     h1: "Pokémon Shiny Pokédex Tracker",
     badge: "Shiny Hunting Tool",
     subtitle: "Track your caught Shiny Pokémon and manage your Shiny Living Dex with official Shiny sprite previews.",
+    clarification: "MyPokeLog lets you log and review your caught Shiny Pokémon organized by game — a collection tracker, not an encounter counter.",
+    screenshot: {
+      src: "./shiny-tracker-app.png",
+      alt: "MyPokeLog Pokédex in Shiny mode showing caught and pending Shiny Pokémon sprites organized by game",
+      width: 1024,
+      height: 640
+    },
     gameKey: "gen9_paldea",
     dexMode: "regional",
     isShiny: true,
     ctaText: "Open Shiny Tracker App",
-    heroHighlight: "✨ Shiny Sprites · Multi-Game Shiny Checklist",
+    heroHighlight: "Shiny Sprites · Multi-Game Shiny Checklist",
     contentBlocks: [
       "Shiny hunting is one of the most rewarding end-game activities in Pokémon. MyPokeLog includes full support for Shiny Pokédex tracking across all generations.",
       "Toggle Shiny Sprites mode to switch all artwork across the application to their official shiny colorations. Track which shinies you have caught in Scarlet, Violet, Legends Arceus, or older generations.",
@@ -84,7 +91,8 @@ export const LANDINGS_DATA = [
     ],
     faq: [
       { q: "Can I track Shiny Pokémon on MyPokeLog?", a: "Yes! Click the Shiny Sprites button to activate shiny mode and track your shiny collection." },
-      { q: "Is Shiny tracking supported for all games?", a: "Yes, shiny tracking works for all regional and national Pokédex modes across Gen 1-9." }
+      { q: "Is Shiny tracking supported for all games?", a: "Yes, shiny tracking works for all regional and national Pokédex modes across Gen 1-9." },
+      { q: "Does MyPokeLog have a shiny encounter counter?", a: "No. MyPokeLog lets you log your caught Shiny Pokémon and track your collection progress across games, but it does not currently include an encounter counter or a shiny odds calculator." }
     ],
     relatedSlugs: ["pokedex-tracker", "scarlet-violet-pokedex", "living-dex", "legends-z-a-pokedex"]
   },

@@ -240,6 +240,7 @@ function updateHeaderInfo() {
 
 function refreshUI() {
   updateHeaderInfo();
+  updateQuickFilterPillsUI();
   const activeList = getActivePokedexList();
 
   // Update top progress stats
@@ -652,7 +653,9 @@ function updateQuickFilterPillsUI() {
     const visibleList = getVisiblePokemonList();
     const allCaught = visibleList.length > 0 && visibleList.every(p => caughtSet.has(p.nationalNum));
     pillBulkToggle.classList.toggle('all-caught', allCaught);
-    pillBulkToggleLabel.textContent = allCaught ? 'Desmarcar todos' : 'Marcar todos';
+    const rawBulkLabel = t(allCaught ? 'labels.markAllPending' : 'labels.markAllCaught');
+    pillBulkToggleLabel.textContent = rawBulkLabel.replace(/^[✓⌛]\s*/, '');
+    pillBulkToggle.title = t('buttons.bulkToggle');
   }
 }
 
